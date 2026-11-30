@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#d8ff3e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Blackglass PocketPad</title>
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.47">
+  <link rel="stylesheet" href="controller.css?v=1.0.47">
+</head>
+<body data-profile="gamepad">
+  <main class="controller-shell">
+    <header class="status-bar">
+      <div class="brand"><span class="brand-mark"><i></i><i></i><i></i></span><b>POCKETPAD</b></div>
+      <div class="connection"><i id="connection-dot"></i><span id="connection-label">Connecting…</span><strong id="player-label">P—</strong></div>
+      <div class="metrics"><span id="latency-label" title="Network round trip">NET —</span><span id="input-latency-label" title="Latest input acknowledgement">INPUT —</span><span id="packet-label">0 Hz</span></div>
+      <label class="mode-select"><span>Layout</span><select id="profile-select"><option value="auto">Auto</option><option value="menu">Menu</option><option value="gamepad">Gamepad</option><option value="racing">Driving</option><option value="shooter">Shooter</option></select></label>
+      <button class="utility-button" id="motion-button" type="button" aria-pressed="false">Gyro off</button>
+      <button class="utility-button" id="recenter-button" type="button">Center</button>
+      <button class="utility-button" id="tune-button" type="button">Tune</button>
+      <button class="utility-button" id="fullscreen-button" type="button">Fullscreen</button>
+    </header>
+
+    <section class="shoulder-row" aria-label="Shoulder buttons and triggers">
+      <button class="shoulder" data-button="256" type="button"><small>L1</small><b>LB</b></button>
+      <button class="trigger" data-trigger="left" type="button"><small>L2</small><b>LT</b></button>
+      <div class="game-context"><span id="game-title">Blackglass</span><small id="profile-label">Traditional gamepad</small></div>
+      <button class="trigger" data-trigger="right" type="button"><small>R2</small><b>RT</b></button>
+      <button class="shoulder" data-button="512" type="button"><small>R1</small><b>RB</b></button>
+    </section>
+
+    <section class="control-deck">
+      <div class="left-zone" id="steering-zone">
+        <div class="dpad" aria-label="Directional pad">
+          <button data-button="1" class="dpad-up" aria-label="Up"></button>
+          <button data-button="4" class="dpad-left" aria-label="Left"></button>
+          <span></span>
+          <button data-button="8" class="dpad-right" aria-label="Right"></button>
+          <button data-button="2" class="dpad-down" aria-label="Down"></button>
+        </div>
+        <div class="stick" data-stick="left" aria-label="Left analog stick"><div class="stick-ring"></div><div class="stick-knob"><b>LS</b></div></div>
+      </div>
+
+      <div class="center-zone">
+        <div class="wheel" id="motion-wheel" aria-label="Motion steering indicator"><div class="wheel-spoke"></div><b id="steering-value">0%</b><small id="steering-mode">Touch steering</small></div>
+        <button class="driving-motion-toggle" id="driving-motion-toggle" type="button" aria-pressed="false"><b>GYRO OFF</b><small>Tap to enable steering</small></button>
+        <div class="center-buttons">
+          <button data-button="32" type="button"><small>VIEW</small></button>
+          <button data-button="1024" class="home-button" type="button"><span class="brand-mark"><i></i><i></i><i></i></span></button>
+          <button data-button="16" type="button"><small>MENU</small></button>
+        </div>
+        <button class="motion-clutch" id="motion-clutch" type="button"><b>GYRO CLUTCH</b><small>Hold for motion aim</small></button>
+        <p class="hint" id="controller-hint">Touch controls are live. Motion is optional.</p>
+      </div>
+
+      <div class="right-zone">
+        <div class="stick" data-stick="right" aria-label="Right analog stick"><div class="stick-ring"></div><div class="stick-knob"><b>RS</b></div></div>
+        <div class="face-buttons" aria-label="Face buttons">
+          <button data-button="32768" class="face-y" type="button"><b>Y</b></button>
+          <button data-button="16384" class="face-x" type="button"><b>X</b></button>
+          <button data-button="8192" class="face-b" type="button"><b>B</b></button>
+          <button data-button="4096" class="face-a" type="button"><b>A</b></button>
+        </div>
+        <div class="driving-controls" aria-label="Driving pedals and actions">
+          <div class="pedal-bank">
+            <button class="driving-pedal brake-pedal" data-trigger="left" type="button"><small>LT</small><b>BRAKE</b><em>REVERSE</em></button>
+            <button class="driving-pedal accelerator-pedal" data-trigger="right" type="button"><small>RT</small><b>ACCELERATOR</b><em>HOLD</em></button>
+          </div>
+          <div class="driving-actions">
+            <button id="driving-handbrake" data-button="512" type="button"><small>RB</small><b>HANDBRAKE</b></button>
+            <button data-button="32768" type="button"><small>Y</small><b>EXIT</b></button>
+            <button data-button="8192" type="button"><small>B</small><b>CAMERA</b></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="tuning-panel" id="tuning-panel" hidden aria-label="PocketPad precision tuning">
+    <header><div><small>POCKETPAD PRECISION</small><h2>Control tuning</h2></div><button id="close-tuning" type="button" aria-label="Close control tuning">×</button></header>
+    <div class="tuning-grid">
+      <label><span>Handedness</span><select id="handedness-select"><option value="right">Steering left · pedals right</option><option value="left">Steering right · pedals left</option></select></label>
+      <label><span>Pedal layout</span><select id="pedal-select"><option value="stacked">Stacked</option><option value="side-by-side">Side by side</option></select></label>
+      <label><span>Control size <output id="size-output">100%</output></span><input id="size-slider" type="range" min="82" max="122" value="100"></label>
+      <label><span>Steering deadzone <output id="deadzone-output">4.5%</output></span><input id="deadzone-slider" type="range" min="0" max="20" step="0.5" value="4.5"></label>
+      <label><span>Response curve <output id="curve-output">1.18</output></span><input id="curve-slider" type="range" min="60" max="220" value="118"></label>
+      <label><span>Smoothing <output id="smoothing-output">10 ms</output></span><input id="smoothing-slider" type="range" min="0" max="60" value="10"></label>
+      <label class="toggle-setting"><span>Invert gyro steering</span><input id="invert-steering" type="checkbox"></label>
+      <label><span>Handbrake mapping</span><select id="handbrake-select"><option value="512">RB · GTA handbrake</option><option value="256">LB</option><option value="4096">A</option><option value="8192">B</option><option value="16384">X</option><option value="32768">Y</option></select></label>
+    </div>
+    <div class="calibration-card">
+      <div><small>SCREEN-AXIS CALIBRATION</small><h3 id="calibration-title">Center, left, right</h3><p id="calibration-copy">The guided calibration learns your natural grip and full steering range.</p></div>
+      <div class="calibration-meter"><i id="calibration-meter-fill"></i><span id="calibration-angle">0.0°</span></div>
+      <button class="calibrate-button" id="calibrate-button" type="button">Start precise calibration</button>
+    </div>
+    <div class="input-diagnostic"><span id="input-monitor">Input monitor · neutral</span><span id="ack-monitor">PC acknowledgement · waiting</span></div>
+    <p class="security-note" id="motion-security-note"></p>
+  </section>
+
+  <section class="calibration-overlay" id="calibration-overlay" hidden aria-live="assertive">
+    <small>DO NOT RUSH</small><h2 id="calibration-stage">Hold the phone naturally</h2><p id="calibration-instruction">Keep it still while PocketPad records the center.</p><strong id="calibration-countdown">3</strong><button id="cancel-calibration" type="button">Cancel</button>
+  </section>
+
+  <section class="pairing-overlay" id="pairing-overlay" hidden>
+    <span class="brand-mark"><i></i><i></i><i></i></span>
+    <small>POCKETPAD DIRECT</small>
+    <h1>Connect this phone</h1>
+    <p id="pairing-copy">One tap creates a private direct link to Blackglass and asks for motion permission.</p>
+    <button id="pairing-button" type="button">Connect controller</button>
+    <em id="pairing-detail">Keep this phone and the PC on the same Wi-Fi.</em>
+  </section>
+
+  <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
+  <div class="notice" id="notice" hidden></div>
+  <script src="calibration.js?v=1.0.47"></script>
+  <script src="controller.js?v=1.0.47"></script>
+</body>
+</html>

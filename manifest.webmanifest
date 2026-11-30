@@ -1,0 +1,11 @@
+{
+  "name": "Blackglass PocketPad",
+  "short_name": "PocketPad",
+  "description": "Precision phone controller for Blackglass",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050606",
+  "theme_color": "#d8ff3e"
+}
