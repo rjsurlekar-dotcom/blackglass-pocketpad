@@ -296,7 +296,11 @@
         await connection.setLocalDescription(await connection.createAnswer());
         await waitForIceGathering(connection);
         if (generation !== connectionGeneration) return connection.close();
-        popup.postMessage({ type: 'blackglass-rtc-answer', sessionId: event.data.sessionId, answer: connection.localDescription }, expectedOrigin);
+        popup.postMessage({
+          type: 'blackglass-rtc-answer',
+          sessionId: event.data.sessionId,
+          answer: { type: connection.localDescription.type, sdp: connection.localDescription.sdp }
+        }, expectedOrigin);
       } catch (error) {
         hostedFailure(error.message || 'Secure pairing failed.');
       }
