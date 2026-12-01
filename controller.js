@@ -638,6 +638,7 @@
 
   function pressControl(element, event) {
     event.preventDefault();
+    if (buttonPointers.has(event.pointerId)) finishControlRelease(event.pointerId);
     try { element.setPointerCapture?.(event.pointerId); } catch {}
     buttonPointers.set(event.pointerId, { element, button: Number(element.dataset.button) || 0, trigger: element.dataset.trigger || '', pressedAt: performance.now() });
     element.classList.add('active');
@@ -685,6 +686,7 @@
 
   function pressSmartThrottle(event) {
     event.preventDefault();
+    if (buttonPointers.has(event.pointerId)) finishControlRelease(event.pointerId);
     try { elements.smartThrottle.setPointerCapture?.(event.pointerId); } catch {}
     buttonPointers.set(event.pointerId, {
       element: elements.smartThrottle, button: 0, trigger: 'right', smartThrottle: true, zone: '', pressedAt: performance.now()
