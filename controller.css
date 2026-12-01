@@ -45,6 +45,8 @@ button.active, button:active { border-color: rgba(216,255,62,.9); background: rg
 
 .shoulder-row { min-width: 0; display: grid; grid-template-columns: minmax(58px,1fr) minmax(64px,1.06fr) minmax(112px,1.5fr) minmax(64px,1.06fr) minmax(58px,1fr); gap: clamp(4px,1vw,8px); }
 .shoulder, .trigger { min-width: 0; min-height: 0; border-radius: 14px; display: grid; place-items: center; }
+.shoulder-pad { position: relative; min-width: 0; min-height: 0; transform-origin: 0 0; }
+.shoulder-pad > .shoulder, .shoulder-pad > .trigger { width: 100%; height: 100%; }
 .trigger { border-bottom: 3px solid rgba(216,255,62,.56); }
 .shoulder b, .trigger b { font-size: 12px; letter-spacing: .08em; }
 .game-context { min-width: 0; justify-content: center; flex-direction: column; border: 1px solid rgba(255,255,255,.08); border-radius: 14px; background: rgba(0,0,0,.2); }
@@ -56,8 +58,9 @@ button.active, button:active { border-color: rgba(216,255,62,.9); background: rg
 body[data-layout="drive"] .control-deck { display: none; }
 body[data-layout="drive"] .drive-deck { display: grid; }
 body[data-layout="drive"] .shoulder-row { grid-template-columns: minmax(76px,1fr) minmax(150px,2.2fr) minmax(76px,1fr); }
-body[data-layout="drive"] .shoulder-row .trigger { display: none; }
+body[data-layout="drive"] .shoulder-row .trigger-pad { display: none; }
 .side-zone, .center-zone { min-width: 0; min-height: 0; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.09); border-radius: clamp(16px,3vw,24px); background: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.016)); }
+.side-zone, .center-zone, .drive-zone { overflow: visible; border-color: transparent; background: transparent; }
 .side-zone { padding: clamp(5px,1.1vw,9px); display: grid; align-items: stretch; gap: clamp(4px,.8vw,7px); }
 .left-zone { grid-template-columns: minmax(110px,.72fr) minmax(0,1fr); }
 .right-zone { grid-template-columns: minmax(0,1fr) minmax(110px,.72fr); }
@@ -110,6 +113,8 @@ body[data-gamepad-swapped="true"] .right-zone { order: 1; }
 .drive-action-top .dpad, .drive-action-top .face-buttons { max-width: 108px; max-height: 108px; }
 .drive-pedals { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(86px,.78fr) minmax(150px,1.45fr); gap: clamp(5px,1vw,8px); }
 .drive-brake, .smart-throttle { min-width: 0; min-height: 0; border-radius: 15px; overflow: hidden; }
+.pedal-pad { min-width: 0; min-height: 0; position: relative; }
+.pedal-pad > button:not(.pad-handle) { width: 100%; height: 100%; }
 .drive-brake { display: grid; place-content: center; gap: 2px; border-bottom: 3px solid rgba(110,231,255,.66); }
 .drive-brake small, .smart-gas small { color: var(--muted); font-size: 7px; letter-spacing: .12em; }
 .drive-brake b, .smart-gas b { font-size: clamp(8px,1.6vw,12px); letter-spacing: .05em; }
@@ -146,6 +151,24 @@ body[data-drive-steering="left"] .drive-steering-zone { order: 1; }body[data-dri
 .input-diagnostic { margin-top: 10px; min-height: 36px; padding: 7px 11px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; color: var(--muted); font-size: 8px; font-variant-numeric: tabular-nums; }
 .security-note { margin: 8px 2px 0; color: var(--muted); font-size: 8px; line-height: 1.4; }
 .drive-memory-note { margin: 9px 2px 0; color: var(--accent); font-size: 8px; }
+.reset-pads { margin-top: 8px; padding: 0 12px; min-height: 36px; border-radius: 9px; font-size: 10px; }
+
+/* Pads share one continuous playing surface; the small handle belongs to the
+   whole pad and never sends a game button. */
+.control-deck, .drive-deck { position: relative; border-radius: 22px; background: linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012)); }
+.side-zone, .center-zone, .drive-zone { border: 0; background: transparent; overflow: visible; }
+.shoulder-pad, .dpad, .face-buttons, .center-buttons, .stick, .pedal-pad { position: relative; z-index: 2; transform-origin: 0 0; }
+.stick { overflow: visible; }
+.pad-handle { position: absolute; z-index: 12; top: 2px; left: 2px; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(8,12,12,.7); touch-action: none; }
+.pad-handle::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: rgba(216,255,62,.8); box-shadow: 0 0 9px rgba(216,255,62,.4); }
+.dpad .pad-handle, .face-buttons .pad-handle { width: 28px; height: 28px; min-width: 28px; min-height: 28px; margin: 0; border: 0; border-radius: 50%; background: rgba(8,12,12,.7); }
+.dpad .pad-handle::after { width: 7px; height: 7px; margin: 0; border: 0; transform: none; }
+.center-buttons .pad-handle { left: -22px; top: 0; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; }
+.control-deck .stick { border-color: transparent; background: transparent; }
+.control-deck .stick.active { border-color: rgba(216,255,62,.34); background: rgba(216,255,62,.035); }
+.pad-handle:active::after, .pad-dragging > .pad-handle::after { background: white; }
+.pad-dragging { z-index: 30; opacity: .8; }
+.pad-drop-target { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 16px; }
 
 .pairing-overlay { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 28px; text-align: center; background: radial-gradient(circle at 50% 15%,rgba(216,255,62,.14),transparent 45%),#050606; }
 .pairing-overlay > .brand-mark i { width: 7px; height: 24px; }.pairing-overlay > small { margin-top: 8px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .18em; }.pairing-overlay h1 { margin: 0; font-size: clamp(28px,6vw,50px); }.pairing-overlay p { max-width: 46ch; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }.pairing-overlay button { min-width: min(320px,80vw); margin-top: 10px; padding: 0 24px; border-color: var(--accent); border-radius: 14px; color: #050606; background: var(--accent); font-size: 13px; font-weight: 800; }.pairing-overlay button:disabled { opacity: .55; }.pairing-overlay em { color: var(--muted); font-size: 9px; font-style: normal; }

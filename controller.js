@@ -20,7 +20,7 @@
     'deadzone-output', 'curve-slider', 'curve-output', 'smoothing-slider', 'smoothing-output', 'invert-gyro-x',
     'invert-gyro-y', 'steering-value', 'steering-mode', 'input-monitor', 'ack-monitor', 'motion-security-note',
     'drive-side-select', 'drive-boost-select', 'drive-handbrake-select', 'drive-memory-note', 'smart-throttle',
-    'smart-boost-label', 'smart-handbrake-label', 'output-mode-select', 'motion-mode-select', 'gamepad-swap-select',
+    'smart-boost-label', 'smart-handbrake-label', 'output-mode-select', 'motion-mode-select', 'gamepad-swap-select', 'reset-pads',
     'pairing-overlay', 'pairing-button', 'pairing-copy', 'pairing-detail'
   ].map((id) => [id.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase()), document.getElementById(id)]));
   elements.connection = document.querySelector('.connection');
@@ -63,7 +63,10 @@
   let saved = loadSaved();
   let settings = calibration.sanitizeSettings(saved.settings);
   let gamePreferences = sanitizeGamePreferences(saved.gamePreferences);
+  let padLayouts = sanitizePadLayouts(saved.padLayouts);
   let driveConfig = defaultDriveConfig();
+  let padDrag = null;
+  const pads = new Map();
   const pairingConfig = readHostedPairingConfig();
 
   function loadSaved() {
@@ -84,8 +87,29 @@
   }
 
   function saveSettings() {
-    saved = { settings: calibration.sanitizeSettings(settings), gamePreferences: sanitizeGamePreferences(gamePreferences) };
+    saved = { settings: calibration.sanitizeSettings(settings), gamePreferences: sanitizeGamePreferences(gamePreferences), padLayouts: sanitizePadLayouts(padLayouts) };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch {}
+  }
+
+  function sanitizePadLayouts(input) {
+    const result = {};
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return result;
+    for (const [key, layouts] of Object.entries(input).slice(0, 81)) {
+      if (!/^[a-z0-9]{2,64}$/.test(key) || !layouts || typeof layouts !== 'object') continue;
+      result[key] = {};
+      for (const mode of ['gamepad', 'drive']) {
+        const entries = layouts[mode];
+        if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
+        const clean = {};
+        for (const [id, rect] of Object.entries(entries).slice(0, 10)) {
+          if (!/^[a-z-]{2,30}$/.test(id) || !rect || !['x', 'y', 'w', 'h'].every((name) => Number.isFinite(rect[name]))) continue;
+          if (rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0 || rect.x + rect.w > 1.001 || rect.y + rect.h > 1.001) continue;
+          clean[id] = { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+        }
+        result[key][mode] = clean;
+      }
+    }
+    return result;
   }
 
   function sanitizeDriveButton(value, fallback) {
@@ -482,6 +506,171 @@
     elements.swapButton.title = currentLayout === 'drive' ? 'Swap steering and action sides' : 'Swap the complete left and right hand blocks';
   }
 
+  const PAD_SELECTORS = {
+    gamepad: {
+      'shoulder-left': '[data-pad="shoulder-left"]',
+      'trigger-left': '[data-pad="trigger-left"]',
+      'trigger-right': '[data-pad="trigger-right"]',
+      'shoulder-right': '[data-pad="shoulder-right"]',
+      'game-dpad': '.control-deck .dpad',
+      'game-left-stick': '.control-deck [data-stick="left"]',
+      'game-system': '.control-deck .center-buttons',
+      'game-right-stick': '.control-deck [data-stick="right"]',
+      'game-face': '.control-deck .face-buttons'
+    },
+    drive: {
+      'shoulder-left': '[data-pad="shoulder-left"]',
+      'shoulder-right': '[data-pad="shoulder-right"]',
+      'drive-dpad': '.drive-deck .dpad',
+      'drive-face': '.drive-deck .face-buttons',
+      'drive-steer': '.drive-deck .drive-steering',
+      'drive-brake': '[data-pad="drive-brake"]',
+      'drive-throttle': '[data-pad="drive-throttle"]'
+    }
+  };
+
+  function activePads() {
+    return [...pads.values()].filter((pad) => pad.modes.includes(currentLayout));
+  }
+
+  function padDeck() { return document.querySelector(currentLayout === 'drive' ? '.drive-deck' : '.control-deck'); }
+  function padArea() {
+    const deck = padDeck().getBoundingClientRect();
+    const shoulders = document.querySelector('.shoulder-row').getBoundingClientRect();
+    return { left: deck.left, top: shoulders.top, width: deck.width, height: deck.bottom - shoulders.top };
+  }
+  function padKey() { return currentGameKey || 'menu'; }
+  function padRect(rect, deck) {
+    return { x: (rect.left - deck.left) / deck.width, y: (rect.top - deck.top) / deck.height, w: rect.width / deck.width, h: rect.height / deck.height };
+  }
+  function currentPadPositions() {
+    const deck = padArea();
+    if (!deck.width || !deck.height) return {};
+    const savedPositions = padLayouts[padKey()]?.[currentLayout] || {};
+    return Object.fromEntries(activePads().map((pad) => [pad.id, savedPositions[pad.id] || padRect(pad.element.getBoundingClientRect(), deck)]));
+  }
+  function applyPadPositions() {
+    if (padDrag) return;
+    const active = activePads();
+    for (const pad of active) { pad.element.style.transform = ''; pad.handle.style.transform = ''; }
+    const deck = padArea();
+    if (!deck.width || !deck.height) return;
+    const savedPositions = padLayouts[padKey()]?.[currentLayout] || {};
+    for (const pad of active) {
+      const desired = savedPositions[pad.id];
+      if (!desired) continue;
+      const base = pad.element.getBoundingClientRect();
+      if (!base.width || !base.height) continue;
+      const scale = Math.min(1, desired.w * deck.width / base.width, desired.h * deck.height / base.height);
+      const x = deck.left + desired.x * deck.width + (desired.w * deck.width - base.width * scale) / 2 - base.left;
+      const y = deck.top + desired.y * deck.height + (desired.h * deck.height - base.height * scale) / 2 - base.top;
+      pad.element.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+      pad.handle.style.transform = `scale(${1 / scale})`;
+      pad.handle.style.transformOrigin = 'top left';
+    }
+  }
+  function schedulePadPositions() { setTimeout(applyPadPositions, 0); }
+  function storePadPositions(positions) {
+    const key = padKey();
+    padLayouts[key] ||= {};
+    padLayouts[key][currentLayout] = positions;
+    saveSettings();
+  }
+  function padOverlap(a, b) {
+    return a.x < b.x + b.w - .002 && a.x + a.w > b.x + .002 && a.y < b.y + b.h - .002 && a.y + a.h > b.y + .002;
+  }
+  function cancelPadDrag() {
+    if (!padDrag) return;
+    clearTimeout(padDrag.timer);
+    padDrag.pad.element.classList.remove('pad-dragging');
+    for (const pad of activePads()) pad.element.classList.remove('pad-drop-target');
+    padDrag = null;
+  }
+  function beginPadDrag(pad, event) {
+    event.preventDefault(); event.stopPropagation();
+    if (padDrag || buttonPointers.size || stickPointers.size) return;
+    const deck = padArea();
+    const positions = currentPadPositions();
+    const source = positions[pad.id];
+    if (!source || !deck.width || !deck.height) return;
+    try { pad.handle.setPointerCapture(event.pointerId); } catch {}
+    padDrag = { pad, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, deck, positions, source, active: false };
+    padDrag.timer = setTimeout(() => {
+      if (!padDrag || padDrag.pad !== pad) return;
+      padDrag.active = true;
+      resetAllInput();
+      pad.element.classList.add('pad-dragging');
+      vibrate(20);
+      showNotice('Drag onto another pad to swap', 1600);
+    }, 400);
+  }
+  function movePadDrag(event) {
+    if (!padDrag || event.pointerId !== padDrag.pointerId) return;
+    event.preventDefault(); event.stopPropagation();
+    padDrag.x = event.clientX; padDrag.y = event.clientY;
+    if (!padDrag.active) {
+      if (Math.hypot(event.clientX - padDrag.startX, event.clientY - padDrag.startY) > 12) clearTimeout(padDrag.timer);
+      return;
+    }
+    const dx = event.clientX - padDrag.startX; const dy = event.clientY - padDrag.startY;
+    const baseTransform = padDrag.baseTransform || (padDrag.baseTransform = padDrag.pad.element.style.transform || '');
+    padDrag.pad.element.style.transform = `translate(${dx}px,${dy}px) ${baseTransform}`;
+    for (const candidate of activePads()) {
+      const rect = candidate.element.getBoundingClientRect();
+      candidate.element.classList.toggle('pad-drop-target', candidate !== padDrag.pad && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom);
+    }
+  }
+  function endPadDrag(event) {
+    if (!padDrag || event.pointerId !== padDrag.pointerId) return;
+    event.preventDefault(); event.stopPropagation();
+    const drag = padDrag;
+    clearTimeout(drag.timer);
+    drag.pad.element.classList.remove('pad-dragging');
+    const target = activePads().find((pad) => pad !== drag.pad && pad.element.classList.contains('pad-drop-target'));
+    for (const pad of activePads()) pad.element.classList.remove('pad-drop-target');
+    padDrag = null;
+    if (!drag.active || event.type !== 'pointerup') return applyPadPositions();
+    const positions = drag.positions;
+    if (target) {
+      positions[drag.pad.id] = positions[target.id];
+      positions[target.id] = drag.source;
+    } else {
+      const moved = { ...drag.source,
+        x: calibration.clamp(drag.source.x + (drag.x - drag.startX) / drag.deck.width, 0, 1 - drag.source.w),
+        y: calibration.clamp(drag.source.y + (drag.y - drag.startY) / drag.deck.height, 0, 1 - drag.source.h) };
+      const context = padRect(document.querySelector('.game-context').getBoundingClientRect(), drag.deck);
+      if (padOverlap(moved, context) || Object.entries(positions).some(([id, rect]) => id !== drag.pad.id && padOverlap(moved, rect))) {
+        showNotice('Drop on a pad to swap, or use a clear space', 2300);
+        return applyPadPositions();
+      }
+      positions[drag.pad.id] = moved;
+    }
+    storePadPositions(positions);
+    applyPadPositions();
+    vibrate(12);
+  }
+  function initializePads() {
+    for (const [mode, selectors] of Object.entries(PAD_SELECTORS)) {
+      for (const [id, selector] of Object.entries(selectors)) {
+        if (pads.has(id)) { pads.get(id).modes.push(mode); continue; }
+        const element = document.querySelector(selector);
+        const handle = document.createElement('button');
+        handle.type = 'button'; handle.className = 'pad-handle';
+        handle.setAttribute('aria-label', `Hold and drag ${id.replace(/-/g, ' ')} pad`);
+        handle.title = 'Hold and drag to move or swap this pad';
+        element.append(handle);
+        const pad = { id, modes: [mode], element, handle };
+        pads.set(id, pad);
+        handle.addEventListener('pointerdown', (event) => beginPadDrag(pad, event));
+        handle.addEventListener('pointermove', movePadDrag);
+        handle.addEventListener('pointerup', endPadDrag);
+        handle.addEventListener('pointercancel', endPadDrag);
+        handle.addEventListener('lostpointercapture', endPadDrag);
+        handle.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); });
+      }
+    }
+  }
+
   function persistCurrentGamePreference() {
     if (!currentGameKey) return saveSettings();
     gamePreferences[currentGameKey] = {
@@ -499,6 +688,7 @@
   function setLayout(layout, persist = false) {
     const next = layout === 'drive' ? 'drive' : 'gamepad';
     const changed = currentLayout !== next;
+    if (changed) cancelPadDrag();
     currentLayout = next;
     document.body.dataset.layout = next;
     document.body.dataset.profile = 'gamepad';
@@ -512,6 +702,7 @@
     elements.gyroTargetSelect.value = next === 'drive' ? 'left' : settings.gyroTarget;
     updateDriveUi();
     updateSwapUi();
+    schedulePadPositions();
     if (changed) {
       resetAllInput();
       if (motionEnabled) recenterMotion(true);
@@ -536,12 +727,14 @@
     }
     updateDriveUi();
     updateSwapUi();
+    schedulePadPositions();
     persistCurrentGamePreference();
   }
 
   function setGamepadSwapped(swapped, persist = true) {
     gamepadSwapped = Boolean(swapped);
     updateSwapUi();
+    schedulePadPositions();
     if (persist) persistCurrentGamePreference();
   }
 
@@ -554,7 +747,7 @@
   function setGameContext(gameTitle) {
     const nextTitle = String(gameTitle || 'Blackglass').slice(0, 80);
     const changed = Boolean(currentGameTitle && currentGameTitle !== nextTitle);
-    if (changed) resetAllInput();
+    if (changed) { cancelPadDrag(); resetAllInput(); }
     currentGameTitle = nextTitle;
     currentGameKey = gameKey(nextTitle);
     elements.gameTitle.textContent = nextTitle;
@@ -968,6 +1161,12 @@
   elements.closeTuning.addEventListener('click', () => { elements.tuningPanel.hidden = true; });
   elements.fullscreenButton.addEventListener('click', enterFullscreen);
   elements.pairingButton.addEventListener('click', connectHosted);
+  elements.resetPads.addEventListener('click', () => {
+    if (padLayouts[padKey()]) delete padLayouts[padKey()][currentLayout];
+    saveSettings();
+    applyPadPositions();
+    showNotice('Pad positions reset', 1400);
+  });
 
   elements.driveSideSelect.addEventListener('change', () => updateDriveConfig({ steeringSide: elements.driveSideSelect.value }));
   elements.driveBoostSelect.addEventListener('change', () => updateDriveConfig({ boostButton: Number(elements.driveBoostSelect.value) }));
@@ -1013,12 +1212,14 @@
   }, { passive: true });
   window.addEventListener('online', connect);
   function updateViewport() {
+    cancelPadDrag();
     const viewport = globalThis.visualViewport;
     const width = viewport?.width || innerWidth;
     const height = viewport?.height || innerHeight;
     const ratio = width / Math.max(1, height);
     document.body.dataset.aspect = ratio < 1.55 ? 'square' : (ratio > 2.15 ? 'wide' : 'standard');
     document.documentElement.style.setProperty('--visual-top-inset', `${Math.max(0, Math.round(viewport?.offsetTop || 0))}px`);
+    schedulePadPositions();
   }
   updateViewport();
   window.addEventListener('resize', updateViewport, { passive: true });
@@ -1026,6 +1227,8 @@
   globalThis.visualViewport?.addEventListener('scroll', updateViewport, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
+    cancelPadDrag();
+    schedulePadPositions();
     resetAllInput();
     sendState();
   });
@@ -1037,6 +1240,7 @@
     packetsThisSecond = 0; droppedThisSecond = 0;
   }, 1000);
   window.addEventListener('pagehide', () => { clearInterval(rateTimer); stopPing(); });
+  initializePads();
   applySettingsToUi();
   setGameContext('Blackglass');
   connect();

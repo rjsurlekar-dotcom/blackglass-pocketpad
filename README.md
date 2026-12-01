@@ -25,3 +25,7 @@ at the bottom. Swap exchanges complete hand blocks. Per-game Settings remember
 Xbox or PlayStation-compatible output, Gamepad/Drive, handed layout and motion
 mode. Drive motion is steering-only; the Redout-style Anti-grav model separates
 steering, strafe and pitch across the two virtual sticks.
+
+Hold the dot on an individual control pad, then drag to a clear space or drop
+onto another pad to swap their places. Each game remembers separate Gamepad and
+Drive arrangements. Settings can reset the current pad arrangement.

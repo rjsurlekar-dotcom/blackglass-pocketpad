@@ -8,19 +8,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Blackglass PocketPad</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1.0.51">
-  <link rel="stylesheet" href="controller.css?v=1.0.51">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.53">
+  <link rel="stylesheet" href="controller.css?v=1.0.53">
 </head>
 <body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right" data-gamepad-swapped="false" data-output-style="playstation" data-aspect="standard">
   <main class="controller-shell">
     <div class="top-safe-zone" aria-hidden="true"></div>
 
     <section class="shoulder-row" aria-label="Shoulder buttons and triggers">
-      <button class="shoulder" data-button="256" type="button"><b data-ps="L1" data-xbox="LB">L1</b></button>
-      <button class="trigger" data-trigger="left" type="button"><b data-ps="L2" data-xbox="LT">L2</b></button>
+      <div class="shoulder-pad" data-pad="shoulder-left"><button class="shoulder" data-button="256" type="button"><b data-ps="L1" data-xbox="LB">L1</b></button></div>
+      <div class="shoulder-pad trigger-pad" data-pad="trigger-left"><button class="trigger" data-trigger="left" type="button"><b data-ps="L2" data-xbox="LT">L2</b></button></div>
       <div class="game-context"><span id="game-title">Blackglass</span><small id="profile-label">PS5-style gamepad</small></div>
-      <button class="trigger" data-trigger="right" type="button"><b data-ps="R2" data-xbox="RT">R2</b></button>
-      <button class="shoulder" data-button="512" type="button"><b data-ps="R1" data-xbox="RB">R1</b></button>
+      <div class="shoulder-pad trigger-pad" data-pad="trigger-right"><button class="trigger" data-trigger="right" type="button"><b data-ps="R2" data-xbox="RT">R2</b></button></div>
+      <div class="shoulder-pad" data-pad="shoulder-right"><button class="shoulder" data-button="512" type="button"><b data-ps="R1" data-xbox="RB">R1</b></button></div>
     </section>
 
     <section class="control-deck">
@@ -80,12 +80,12 @@
           </div>
         </div>
         <div class="drive-pedals">
-          <button class="drive-brake" data-trigger="left" type="button"><small>LT</small><b>BRAKE / REVERSE</b></button>
-          <button class="smart-throttle" id="smart-throttle" type="button" aria-label="Accelerator with handbrake and boost slide zones">
+          <div class="pedal-pad" data-pad="drive-brake"><button class="drive-brake" data-trigger="left" type="button"><small>LT</small><b>BRAKE / REVERSE</b></button></div>
+          <div class="pedal-pad" data-pad="drive-throttle"><button class="smart-throttle" id="smart-throttle" type="button" aria-label="Accelerator with handbrake and boost slide zones">
             <span class="smart-action smart-handbrake" id="smart-handbrake-label">□ HANDBRAKE</span>
             <span class="smart-gas"><small>RT</small><b>ACCELERATE</b></span>
             <span class="smart-action smart-boost" id="smart-boost-label">× BOOST</span>
-          </button>
+          </button></div>
         </div>
       </section>
 
@@ -128,6 +128,8 @@
       <label class="toggle-setting"><span>Invert gyro vertical</span><input id="invert-gyro-y" type="checkbox"></label>
     </div>
     <p class="drive-memory-note" id="drive-memory-note">Layout, output and motion choices will be saved for the current game.</p>
+    <p class="drive-memory-note">Hold a pad's dot and drag it. Drop on another pad to swap them.</p>
+    <button class="reset-pads" id="reset-pads" type="button">Reset pad positions</button>
     <div class="input-diagnostic"><span id="input-monitor">Input · neutral</span><span id="ack-monitor">PC acknowledgement · waiting</span></div>
     <p class="security-note" id="motion-security-note"></p>
   </section>
@@ -143,7 +145,7 @@
 
   <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
   <div class="notice" id="notice" hidden></div>
-  <script src="calibration.js?v=1.0.51"></script>
-  <script src="controller.js?v=1.0.51"></script>
+  <script src="calibration.js?v=1.0.53"></script>
+  <script src="controller.js?v=1.0.53"></script>
 </body>
 </html>
