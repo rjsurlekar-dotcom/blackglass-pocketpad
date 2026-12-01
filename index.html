@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Blackglass PocketPad</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1.0.53">
-  <link rel="stylesheet" href="controller.css?v=1.0.53">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.54">
+  <link rel="stylesheet" href="controller.css?v=1.0.54">
 </head>
 <body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right" data-gamepad-swapped="false" data-output-style="playstation" data-aspect="standard">
   <main class="controller-shell">
@@ -65,13 +65,6 @@
     <section class="drive-deck" aria-label="Drive controller layout">
       <section class="drive-zone drive-action-zone" aria-label="Driving actions and pedals">
         <div class="drive-action-top">
-          <div class="dpad" aria-label="Directional pad">
-            <button data-button="1" class="dpad-up" aria-label="Up"></button>
-            <button data-button="4" class="dpad-left" aria-label="Left"></button>
-            <span></span>
-            <button data-button="8" class="dpad-right" aria-label="Right"></button>
-            <button data-button="2" class="dpad-down" aria-label="Down"></button>
-          </div>
           <div class="face-buttons" aria-label="Driving action buttons">
             <button data-button="32768" class="face-y" type="button" aria-label="Triangle or Y"><b data-ps="△" data-xbox="Y">△</b></button>
             <button data-button="16384" class="face-x" type="button" aria-label="Square or X"><b data-ps="□" data-xbox="X">□</b></button>
@@ -128,7 +121,7 @@
       <label class="toggle-setting"><span>Invert gyro vertical</span><input id="invert-gyro-y" type="checkbox"></label>
     </div>
     <p class="drive-memory-note" id="drive-memory-note">Layout, output and motion choices will be saved for the current game.</p>
-    <p class="drive-memory-note">Hold a pad's dot and drag it. Drop on another pad to swap them.</p>
+    <p class="drive-memory-note">Hold a pad's dot and drag it. Drop in clear space or on another pad to swap if both fit at full size.</p>
     <button class="reset-pads" id="reset-pads" type="button">Reset pad positions</button>
     <div class="input-diagnostic"><span id="input-monitor">Input · neutral</span><span id="ack-monitor">PC acknowledgement · waiting</span></div>
     <p class="security-note" id="motion-security-note"></p>
@@ -145,7 +138,7 @@
 
   <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
   <div class="notice" id="notice" hidden></div>
-  <script src="calibration.js?v=1.0.53"></script>
-  <script src="controller.js?v=1.0.53"></script>
+  <script src="calibration.js?v=1.0.54"></script>
+  <script src="controller.js?v=1.0.54"></script>
 </body>
 </html>

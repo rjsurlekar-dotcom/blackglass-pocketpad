@@ -109,7 +109,7 @@ body[data-gamepad-swapped="true"] .right-zone { order: 1; }
 
 .drive-zone { min-width: 0; min-height: 0; position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.09); border-radius: clamp(16px,3vw,24px); background: linear-gradient(145deg,rgba(255,255,255,.055),rgba(255,255,255,.016)); }
 .drive-action-zone { padding: clamp(5px,1.1vw,9px); display: grid; grid-template-rows: minmax(0,1fr) minmax(78px,.48fr); gap: clamp(5px,1vw,8px); }
-.drive-action-top { min-width: 0; min-height: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: clamp(5px,1vw,9px); }
+.drive-action-top { min-width: 0; min-height: 0; display: grid; grid-template-columns: 1fr; align-items: center; gap: clamp(5px,1vw,9px); }
 .drive-action-top .dpad, .drive-action-top .face-buttons { max-width: 108px; max-height: 108px; }
 .drive-pedals { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(86px,.78fr) minmax(150px,1.45fr); gap: clamp(5px,1vw,8px); }
 .drive-brake, .smart-throttle { min-width: 0; min-height: 0; border-radius: 15px; overflow: hidden; }
@@ -135,6 +135,7 @@ body[data-drive-steering="left"] .drive-steering { justify-items: start; padding
 .drive-steering-copy { position: absolute; z-index: 3; left: 12px; top: 10px; display: grid; gap: 2px; pointer-events: none; }
 .drive-steering-copy small { color: rgba(255,255,255,.28); font-size: 6px; font-weight: 800; letter-spacing: .12em; }
 .drive-steering-copy span { color: var(--muted); font-size: 8px; }
+body[data-layout="drive"][data-motion="on"] .drive-steering-zone { visibility: hidden; pointer-events: none; }
 body[data-drive-steering="right"] .drive-action-zone { order: 1; }body[data-drive-steering="right"] .drive-steering-zone { order: 2; }
 body[data-drive-steering="left"] .drive-steering-zone { order: 1; }body[data-drive-steering="left"] .drive-action-zone { order: 2; }
 
@@ -192,7 +193,7 @@ body[data-drive-steering="left"] .drive-steering-zone { order: 1; }body[data-dri
   .brand, #input-latency-label { display: none; }.control-deck { grid-template-columns: minmax(0,1fr) minmax(62px,.2fr) minmax(0,1fr); }
   .left-zone { grid-template-columns: minmax(110px,.82fr) minmax(0,1fr); }.right-zone { grid-template-columns: minmax(0,1fr) minmax(110px,.82fr); }
   .face-buttons, .dpad { max-width: 116px; }.center-zone { padding: 4px; }.center-buttons { gap: 3px; }.center-buttons button { min-height: 29px; }.stick::before { display: none; }.stick-click { right: 4px; bottom: 4px; min-width: 30px; min-height: 25px; height: 25px; }
-  .drive-deck { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }.drive-action-zone { grid-template-rows: minmax(0,1fr) minmax(72px,.52fr); padding: 5px; gap: 4px; }.drive-pedals { grid-template-columns: minmax(78px,.72fr) minmax(126px,1.35fr); gap: 4px; }.drive-action-top { gap: 4px; }.drive-action-top .dpad,.drive-action-top .face-buttons { max-width: 96px; max-height: 96px; }.smart-action { padding: 3px; font-size: 5px; }.drive-steering-copy { left: 8px; top: 7px; }.drive-steering-copy span { display: none; }
+  .drive-deck { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }.drive-action-zone { grid-template-rows: minmax(0,1fr) minmax(72px,.52fr); padding: 5px; gap: 4px; }.drive-pedals { grid-template-columns: minmax(78px,.72fr) minmax(126px,1.35fr); gap: 4px; }.drive-action-top { gap: 4px; }.drive-action-top .face-buttons { max-width: 96px; max-height: 96px; }.smart-action { padding: 2px; font-size: 7px; overflow-wrap: anywhere; }.drive-steering-copy { left: 8px; top: 7px; }.drive-steering-copy span { display: none; }
 }
 
 body[data-aspect="square"] .controller-shell { grid-template-rows: max(13px,calc(env(safe-area-inset-top) + var(--visual-top-inset,0px))) 44px minmax(0,1fr) 34px; }

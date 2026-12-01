@@ -7,8 +7,8 @@
   const KEEPALIVE_MS = 40;
   const MAX_BUFFERED_BYTES = 20;
   const MIN_DIGITAL_PRESS_MS = 50;
-  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v6';
-  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v5';
+  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v7';
+  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v6';
   const LEGACY_STORAGE_KEY = 'blackglass-pocketpad-precision-v2';
   const DRIVE_BUTTONS = new Map([
     [0x1000, '×'], [0x2000, '○'], [0x4000, '□'], [0x8000, '△'], [0x0100, 'L1'], [0x0200, 'R1']
@@ -72,7 +72,7 @@
   function loadSaved() {
     try {
       const current = localStorage.getItem(STORAGE_KEY);
-      const previous = localStorage.getItem(PREVIOUS_STORAGE_KEY) || localStorage.getItem('blackglass-pocketpad-gamepad-v4') || localStorage.getItem('blackglass-pocketpad-gamepad-v3');
+      const previous = localStorage.getItem(PREVIOUS_STORAGE_KEY) || localStorage.getItem('blackglass-pocketpad-gamepad-v5') || localStorage.getItem('blackglass-pocketpad-gamepad-v4') || localStorage.getItem('blackglass-pocketpad-gamepad-v3');
       const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
       const value = JSON.parse(current || previous || legacy || '{}');
       if (!value || typeof value !== 'object') return {};
@@ -97,7 +97,7 @@
     for (const [key, layouts] of Object.entries(input).slice(0, 81)) {
       if (!/^[a-z0-9]{2,64}$/.test(key) || !layouts || typeof layouts !== 'object') continue;
       result[key] = {};
-      for (const mode of ['gamepad', 'drive']) {
+      for (const mode of ['gamepad', 'drive', 'drivegyro']) {
         const entries = layouts[mode];
         if (!entries || typeof entries !== 'object' || Array.isArray(entries)) continue;
         const clean = {};
@@ -521,7 +521,6 @@
     drive: {
       'shoulder-left': '[data-pad="shoulder-left"]',
       'shoulder-right': '[data-pad="shoulder-right"]',
-      'drive-dpad': '.drive-deck .dpad',
       'drive-face': '.drive-deck .face-buttons',
       'drive-steer': '.drive-deck .drive-steering',
       'drive-brake': '[data-pad="drive-brake"]',
@@ -530,8 +529,10 @@
   };
 
   function activePads() {
-    return [...pads.values()].filter((pad) => pad.modes.includes(currentLayout));
+    return [...pads.values()].filter((pad) => pad.modes.includes(currentLayout) && !(currentLayout === 'drive' && motionEnabled && pad.id === 'drive-steer'));
   }
+
+  function padLayoutMode() { return currentLayout === 'drive' && motionEnabled ? 'drivegyro' : currentLayout; }
 
   function padDeck() { return document.querySelector(currentLayout === 'drive' ? '.drive-deck' : '.control-deck'); }
   function padArea() {
@@ -546,34 +547,51 @@
   function currentPadPositions() {
     const deck = padArea();
     if (!deck.width || !deck.height) return {};
-    const savedPositions = padLayouts[padKey()]?.[currentLayout] || {};
-    return Object.fromEntries(activePads().map((pad) => [pad.id, savedPositions[pad.id] || padRect(pad.element.getBoundingClientRect(), deck)]));
+    return Object.fromEntries(activePads().map((pad) => [pad.id, padRect(pad.element.getBoundingClientRect(), deck)]));
   }
+  let invalidPadLayoutNotice = '';
   function applyPadPositions() {
     if (padDrag) return;
     const active = activePads();
     for (const pad of active) { pad.element.style.transform = ''; pad.handle.style.transform = ''; }
     const deck = padArea();
     if (!deck.width || !deck.height) return;
-    const savedPositions = padLayouts[padKey()]?.[currentLayout] || {};
+    const savedPositions = padLayouts[padKey()]?.[padLayoutMode()] || {};
+    const candidates = {};
     for (const pad of active) {
       const desired = savedPositions[pad.id];
-      if (!desired) continue;
       const base = pad.element.getBoundingClientRect();
       if (!base.width || !base.height) continue;
-      const scale = Math.min(1, desired.w * deck.width / base.width, desired.h * deck.height / base.height);
-      const x = deck.left + desired.x * deck.width + (desired.w * deck.width - base.width * scale) / 2 - base.left;
-      const y = deck.top + desired.y * deck.height + (desired.h * deck.height - base.height * scale) / 2 - base.top;
-      pad.element.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
-      pad.handle.style.transform = `scale(${1 / scale})`;
-      pad.handle.style.transformOrigin = 'top left';
+      const original = padRect(base, deck);
+      const x = desired ? calibration.clamp(desired.x + desired.w / 2 - original.w / 2, 0, Math.max(0, 1 - original.w)) : original.x;
+      const y = desired ? calibration.clamp(desired.y + desired.h / 2 - original.h / 2, 0, Math.max(0, 1 - original.h)) : original.y;
+      candidates[pad.id] = { x, y, w: original.w, h: original.h, original };
+    }
+    const entries = Object.entries(candidates);
+    const context = padRect(document.querySelector('.game-context').getBoundingClientRect(), deck);
+    const invalid = entries.some(([id, rect], index) => padOverlap(rect, context) || entries.slice(index + 1).some(([, other]) => padOverlap(rect, other)));
+    if (invalid && Object.keys(savedPositions).length) {
+      const key = `${padKey()}:${padLayoutMode()}`;
+      if (invalidPadLayoutNotice !== key) {
+        invalidPadLayoutNotice = key;
+        showNotice('Saved pad positions do not fit this screen. Using the standard layout; reset or rearrange it in Settings.', 4500);
+      }
+      return;
+    }
+    invalidPadLayoutNotice = '';
+    for (const pad of active) {
+      const rect = candidates[pad.id];
+      if (!rect || !savedPositions[pad.id]) continue;
+      const x = (rect.x - rect.original.x) * deck.width;
+      const y = (rect.y - rect.original.y) * deck.height;
+      pad.element.style.transform = `translate(${x}px,${y}px)`;
     }
   }
   function schedulePadPositions() { setTimeout(applyPadPositions, 0); }
   function storePadPositions(positions) {
     const key = padKey();
     padLayouts[key] ||= {};
-    padLayouts[key][currentLayout] = positions;
+    padLayouts[key][padLayoutMode()] = positions;
     saveSettings();
   }
   function padOverlap(a, b) {
@@ -594,7 +612,7 @@
     const source = positions[pad.id];
     if (!source || !deck.width || !deck.height) return;
     try { pad.handle.setPointerCapture(event.pointerId); } catch {}
-    padDrag = { pad, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, deck, positions, source, active: false };
+    padDrag = { pad, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, deck, positions, source, baseTransform: pad.element.style.transform || '', active: false };
     padDrag.timer = setTimeout(() => {
       if (!padDrag || padDrag.pad !== pad) return;
       padDrag.active = true;
@@ -613,8 +631,7 @@
       return;
     }
     const dx = event.clientX - padDrag.startX; const dy = event.clientY - padDrag.startY;
-    const baseTransform = padDrag.baseTransform || (padDrag.baseTransform = padDrag.pad.element.style.transform || '');
-    padDrag.pad.element.style.transform = `translate(${dx}px,${dy}px) ${baseTransform}`;
+    padDrag.pad.element.style.transform = `translate(${dx}px,${dy}px) ${padDrag.baseTransform}`;
     for (const candidate of activePads()) {
       const rect = candidate.element.getBoundingClientRect();
       candidate.element.classList.toggle('pad-drop-target', candidate !== padDrag.pad && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom);
@@ -624,16 +641,36 @@
     if (!padDrag || event.pointerId !== padDrag.pointerId) return;
     event.preventDefault(); event.stopPropagation();
     const drag = padDrag;
+    if (event.type === 'pointerup' && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+      drag.x = event.clientX; drag.y = event.clientY;
+    }
     clearTimeout(drag.timer);
     drag.pad.element.classList.remove('pad-dragging');
-    const target = activePads().find((pad) => pad !== drag.pad && pad.element.classList.contains('pad-drop-target'));
+    const target = activePads().find((pad) => {
+      if (pad === drag.pad) return false;
+      const rect = pad.element.getBoundingClientRect();
+      return drag.x >= rect.left && drag.x <= rect.right && drag.y >= rect.top && drag.y <= rect.bottom;
+    });
     for (const pad of activePads()) pad.element.classList.remove('pad-drop-target');
     padDrag = null;
     if (!drag.active || event.type !== 'pointerup') return applyPadPositions();
     const positions = drag.positions;
     if (target) {
-      positions[drag.pad.id] = positions[target.id];
-      positions[target.id] = drag.source;
+      const targetSlot = positions[target.id];
+      const centered = (rect, slot) => ({ ...rect,
+        x: slot.x + (slot.w - rect.w) / 2,
+        y: slot.y + (slot.h - rect.h) / 2 });
+      const first = centered(drag.source, targetSlot);
+      const second = centered(targetSlot, drag.source);
+      const context = padRect(document.querySelector('.game-context').getBoundingClientRect(), drag.deck);
+      const others = Object.entries(positions).filter(([id]) => id !== drag.pad.id && id !== target.id).map(([, rect]) => rect);
+      const outOfBounds = (rect) => rect.x < 0 || rect.y < 0 || rect.x + rect.w > 1 || rect.y + rect.h > 1;
+      if ([first, second].some((rect) => outOfBounds(rect) || padOverlap(rect, context) || others.some((other) => padOverlap(rect, other))) || padOverlap(first, second)) {
+        showNotice('Those pads need more space to swap at full size. Move them to a clear area instead.', 3200);
+        return applyPadPositions();
+      }
+      positions[drag.pad.id] = first;
+      positions[target.id] = second;
     } else {
       const moved = { ...drag.source,
         x: calibration.clamp(drag.source.x + (drag.x - drag.startX) / drag.deck.width, 0, 1 - drag.source.w),
@@ -901,7 +938,7 @@
       ? Math.max(1, ring.width * .42)
       : Math.max(1, (Math.min(ring.width, ring.height) - Math.max(knob.width, knob.height)) * .46);
     let x = (event.clientX - (ring.left + ring.width / 2)) / radius;
-    let y = element.classList.contains('drive-steering') ? 0 : (event.clientY - (ring.top + ring.height / 2)) / radius;
+    let y = (event.clientY - (ring.top + ring.height / 2)) / radius;
     const magnitude = Math.hypot(x, y);
     if (magnitude > 1) { x /= magnitude; y /= magnitude; }
     const shaped = calibration.shapeAxis(Math.min(1, Math.hypot(x, y)), settings.deadzone, settings.responseCurve);
@@ -921,6 +958,7 @@
 
   function beginStick(element, event) {
     if (event.target.closest('[data-button],[data-trigger]')) return;
+    if (currentLayout === 'drive' && motionEnabled && element.classList.contains('drive-steering')) return;
     event.preventDefault();
     if ([...stickPointers.values()].some((entry) => entry.element === element)) return;
     try { element.setPointerCapture?.(event.pointerId); } catch {}
@@ -1079,7 +1117,14 @@
   }
 
   function setMotionEnabled(enabled) {
-    motionEnabled = Boolean(enabled);
+    const next = Boolean(enabled);
+    if (motionEnabled !== next && currentLayout === 'drive') {
+      cancelPadDrag();
+      resetAllInput();
+    }
+    motionEnabled = next;
+    document.body.dataset.motion = motionEnabled ? 'on' : 'off';
+    schedulePadPositions();
     elements.motionButton.classList.toggle('enabled', motionEnabled);
     elements.motionButton.setAttribute('aria-pressed', String(motionEnabled));
     elements.motionButton.textContent = motionEnabled ? 'Gyro on' : 'Gyro off';
@@ -1162,7 +1207,7 @@
   elements.fullscreenButton.addEventListener('click', enterFullscreen);
   elements.pairingButton.addEventListener('click', connectHosted);
   elements.resetPads.addEventListener('click', () => {
-    if (padLayouts[padKey()]) delete padLayouts[padKey()][currentLayout];
+    if (padLayouts[padKey()]) delete padLayouts[padKey()][padLayoutMode()];
     saveSettings();
     applyPadPositions();
     showNotice('Pad positions reset', 1400);

@@ -28,4 +28,6 @@ steering, strafe and pitch across the two virtual sticks.
 
 Hold the dot on an individual control pad, then drag to a clear space or drop
 onto another pad to swap their places. Each game remembers separate Gamepad and
-Drive arrangements. Settings can reset the current pad arrangement.
+Drive gyro-on/gyro-off arrangements. Pads keep their normal size; swaps that
+would overlap are rejected. Settings can reset the current arrangement.
+Drive has no D-pad, and its two-axis touch stick hides when gyro is enabled.
