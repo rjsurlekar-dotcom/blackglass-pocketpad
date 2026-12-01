@@ -6,6 +6,7 @@
   const INPUT_VERSION = 1;
   const KEEPALIVE_MS = 40;
   const MAX_BUFFERED_BYTES = 20;
+  const MIN_DIGITAL_PRESS_MS = 16;
   const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v4';
   const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v3';
   const LEGACY_STORAGE_KEY = 'blackglass-pocketpad-precision-v2';
@@ -561,19 +562,31 @@
   function pressControl(element, event) {
     event.preventDefault();
     try { element.setPointerCapture?.(event.pointerId); } catch {}
-    buttonPointers.set(event.pointerId, { element, button: Number(element.dataset.button) || 0, trigger: element.dataset.trigger || '' });
+    buttonPointers.set(event.pointerId, { element, button: Number(element.dataset.button) || 0, trigger: element.dataset.trigger || '', pressedAt: performance.now() });
     element.classList.add('active');
     recomputeButtons();
     vibrate(7);
   }
 
-  function releaseControl(event) {
-    const control = buttonPointers.get(event.pointerId);
+  function finishControlRelease(pointerId) {
+    const control = buttonPointers.get(pointerId);
     if (!control) return;
-    buttonPointers.delete(event.pointerId);
+    clearTimeout(control.releaseTimer);
+    buttonPointers.delete(pointerId);
     if (![...buttonPointers.values()].some((entry) => entry.element === control.element)) control.element.classList.remove('active');
     if (control.smartThrottle) control.element.classList.remove('throttle-active', 'boost-active', 'handbrake-active');
     recomputeButtons();
+  }
+
+  function releaseControl(event) {
+    const control = buttonPointers.get(event.pointerId);
+    if (!control || control.releaseTimer) return;
+    const remaining = MIN_DIGITAL_PRESS_MS - (performance.now() - control.pressedAt);
+    if (event.type === 'pointerup' && remaining > 0) {
+      control.releaseTimer = setTimeout(() => finishControlRelease(event.pointerId), remaining);
+      return;
+    }
+    finishControlRelease(event.pointerId);
   }
 
   function updateSmartThrottle(event) {
@@ -597,7 +610,7 @@
     event.preventDefault();
     try { elements.smartThrottle.setPointerCapture?.(event.pointerId); } catch {}
     buttonPointers.set(event.pointerId, {
-      element: elements.smartThrottle, button: 0, trigger: 'right', smartThrottle: true, zone: ''
+      element: elements.smartThrottle, button: 0, trigger: 'right', smartThrottle: true, zone: '', pressedAt: performance.now()
     });
     elements.smartThrottle.classList.add('throttle-active');
     updateSmartThrottle(event);
@@ -672,6 +685,7 @@
   }
 
   function resetAllInput() {
+    for (const control of buttonPointers.values()) clearTimeout(control.releaseTimer);
     buttonPointers.clear(); stickPointers.clear();
     state.buttons = 0; state.leftTrigger = 0; state.rightTrigger = 0;
     for (const element of document.querySelectorAll('.active')) element.classList.remove('active');
