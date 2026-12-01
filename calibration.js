@@ -17,6 +17,9 @@
     gyroSensitivity: 1,
     invertGyroX: false,
     invertGyroY: false,
+    driveSteeringSide: 'right',
+    driveBoostButton: 0x1000,
+    driveHandbrakeButton: 0x4000,
     invertSteering: false,
     handedness: 'right',
     pedalArrangement: 'stacked',
@@ -122,6 +125,9 @@
     const rightAngle = clamp(source.rightAngle ?? DEFAULT_SETTINGS.rightAngle, -120, 120);
     const validRange = Math.abs(leftAngle) >= 5 && Math.abs(rightAngle) >= 5 && Math.sign(leftAngle) !== Math.sign(rightAngle);
     const handbrake = Number(source.handbrakeButton);
+    const driveBoost = Number(source.driveBoostButton);
+    const driveHandbrake = Number(source.driveHandbrakeButton);
+    const driveButtons = [0x0100, 0x0200, 0x1000, 0x2000, 0x4000, 0x8000];
     return {
       leftAngle: validRange ? leftAngle : DEFAULT_SETTINGS.leftAngle,
       rightAngle: validRange ? rightAngle : DEFAULT_SETTINGS.rightAngle,
@@ -132,6 +138,9 @@
       gyroSensitivity: clamp(source.gyroSensitivity ?? DEFAULT_SETTINGS.gyroSensitivity, 0.25, 2),
       invertGyroX: Boolean(source.invertGyroX),
       invertGyroY: Boolean(source.invertGyroY),
+      driveSteeringSide: source.driveSteeringSide === 'left' ? 'left' : 'right',
+      driveBoostButton: driveButtons.includes(driveBoost) ? driveBoost : DEFAULT_SETTINGS.driveBoostButton,
+      driveHandbrakeButton: driveButtons.includes(driveHandbrake) ? driveHandbrake : DEFAULT_SETTINGS.driveHandbrakeButton,
       invertSteering: Boolean(source.invertSteering),
       handedness: source.handedness === 'left' ? 'left' : 'right',
       pedalArrangement: source.pedalArrangement === 'side-by-side' ? 'side-by-side' : 'stacked',

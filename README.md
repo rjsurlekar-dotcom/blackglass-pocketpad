@@ -10,8 +10,12 @@ fragment. Browsers do not send fragments to GitHub Pages. After the owner taps
 through a short-lived local pairing window; controller reports then travel
 directly over the local network.
 
-The controller keeps one minimal PS5-style layout for every game. Both analogue
-sticks use their full rectangular touch panels, gyro can drive either stick, and
-up to four phones receive independent player slots. Control edges travel over
-the direct channel immediately; stale intermediate motion is coalesced instead
-of queued.
+The controller opens in a minimal PS5-style Gamepad layout. An optional Drive
+toggle provides a two-thumb layout with swappable steering side, large brake and
+accelerator pads, and accelerator-slide shortcuts for per-game Boost and
+Handbrake mappings. Drive is suggested for recognised car games but never
+enabled without the player's choice; that choice is remembered for the title.
+Both steering surfaces use their full rectangular touch panels, gyro remains
+optional, and up to four phones receive independent player slots. Control edges
+travel over the direct channel immediately; stale intermediate motion is
+coalesced instead of queued.

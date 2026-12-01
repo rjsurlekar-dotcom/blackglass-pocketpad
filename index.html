@@ -8,15 +8,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Blackglass PocketPad</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1.0.48">
-  <link rel="stylesheet" href="controller.css?v=1.0.48">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.49">
+  <link rel="stylesheet" href="controller.css?v=1.0.49">
 </head>
-<body data-profile="gamepad">
+<body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right">
   <main class="controller-shell">
     <header class="status-bar">
       <div class="brand"><span class="brand-mark"><i></i><i></i><i></i></span><b>POCKETPAD</b></div>
       <div class="connection"><i id="connection-dot"></i><span id="connection-label">Connecting…</span><strong id="player-label">P—</strong></div>
       <div class="metrics"><span id="latency-label" title="Network round trip">NET —</span><span id="input-latency-label" title="Latest input acknowledgement">INPUT —</span><span id="packet-label">0 Hz</span></div>
+      <button class="utility-button mode-button" id="layout-button" type="button" aria-pressed="false">Drive</button>
       <button class="utility-button" id="motion-button" type="button" aria-pressed="false">Gyro off</button>
       <button class="utility-button" id="recenter-button" type="button" disabled>Center</button>
       <button class="utility-button" id="tune-button" type="button">Settings</button>
@@ -69,11 +70,50 @@
         </div>
       </section>
     </section>
+
+    <section class="drive-deck" aria-label="Drive controller layout">
+      <section class="drive-zone drive-action-zone" aria-label="Driving actions and pedals">
+        <div class="drive-action-top">
+          <div class="dpad" aria-label="Directional pad">
+            <button data-button="1" class="dpad-up" aria-label="Up"></button>
+            <button data-button="4" class="dpad-left" aria-label="Left"></button>
+            <span></span>
+            <button data-button="8" class="dpad-right" aria-label="Right"></button>
+            <button data-button="2" class="dpad-down" aria-label="Down"></button>
+          </div>
+          <div class="face-buttons" aria-label="Driving action buttons">
+            <button data-button="32768" class="face-y" type="button" aria-label="Triangle"><b>△</b></button>
+            <button data-button="16384" class="face-x" type="button" aria-label="Square"><b>□</b></button>
+            <button data-button="8192" class="face-b" type="button" aria-label="Circle"><b>○</b></button>
+            <button data-button="4096" class="face-a" type="button" aria-label="Cross"><b>×</b></button>
+          </div>
+        </div>
+        <div class="drive-pedals">
+          <button class="drive-brake" data-trigger="left" type="button"><small>LT</small><b>BRAKE / REVERSE</b></button>
+          <button class="smart-throttle" id="smart-throttle" type="button" aria-label="Accelerator with handbrake and boost slide zones">
+            <span class="smart-action smart-handbrake" id="smart-handbrake-label">□ HANDBRAKE</span>
+            <span class="smart-gas"><small>RT</small><b>ACCELERATE</b></span>
+            <span class="smart-action smart-boost" id="smart-boost-label">× BOOST</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="drive-zone drive-steering-zone" aria-label="Driving steering">
+        <div class="drive-steering-copy"><small>FULL STEERING AREA</small><span>Touch or enable Gyro</span></div>
+        <div class="stick drive-steering" data-stick="left" aria-label="Driving steering touch area">
+          <div class="stick-ring"><div class="stick-knob"><b>L</b></div></div>
+          <button class="stick-click" data-button="64" type="button" aria-label="L3">L3</button>
+        </div>
+      </section>
+    </section>
   </main>
 
   <section class="tuning-panel" id="tuning-panel" hidden aria-label="PocketPad gamepad settings">
-    <header><div><small>POCKETPAD</small><h2>Gamepad settings</h2><p>One stable controller for every game.</p></div><button id="close-tuning" type="button" aria-label="Close settings">×</button></header>
+    <header><div><small>POCKETPAD</small><h2>Controller settings</h2><p>Standard stays default. Drive choices are remembered for this game.</p></div><button id="close-tuning" type="button" aria-label="Close settings">×</button></header>
     <div class="tuning-grid">
+      <label><span>Drive steering side</span><select id="drive-side-select"><option value="right">Right side</option><option value="left">Left side</option></select></label>
+      <label><span>Accelerator slide · Boost</span><select id="drive-boost-select"><option value="4096">Cross ×</option><option value="8192">Circle ○</option><option value="16384">Square □</option><option value="32768">Triangle △</option><option value="256">L1</option><option value="512">R1</option></select></label>
+      <label><span>Accelerator slide · Handbrake</span><select id="drive-handbrake-select"><option value="16384">Square □</option><option value="4096">Cross ×</option><option value="8192">Circle ○</option><option value="32768">Triangle △</option><option value="256">L1</option><option value="512">R1</option></select></label>
       <label><span>Gyro controls</span><select id="gyro-target-select"><option value="right">Right stick · aim/camera</option><option value="left">Left stick · movement/steering</option></select></label>
       <label><span>Gyro sensitivity <output id="gyro-sensitivity-output">100%</output></span><input id="gyro-sensitivity-slider" type="range" min="25" max="200" value="100"></label>
       <label><span>Gyro smoothing <output id="smoothing-output">4 ms</output></span><input id="smoothing-slider" type="range" min="0" max="40" value="4"></label>
@@ -82,6 +122,7 @@
       <label class="toggle-setting"><span>Invert gyro horizontal</span><input id="invert-gyro-x" type="checkbox"></label>
       <label class="toggle-setting"><span>Invert gyro vertical</span><input id="invert-gyro-y" type="checkbox"></label>
     </div>
+    <p class="drive-memory-note" id="drive-memory-note">Drive choices will be saved for the current game.</p>
     <div class="input-diagnostic"><span id="input-monitor">Input · neutral</span><span id="ack-monitor">PC acknowledgement · waiting</span></div>
     <p class="security-note" id="motion-security-note"></p>
   </section>
@@ -97,7 +138,7 @@
 
   <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
   <div class="notice" id="notice" hidden></div>
-  <script src="calibration.js?v=1.0.48"></script>
-  <script src="controller.js?v=1.0.48"></script>
+  <script src="calibration.js?v=1.0.49"></script>
+  <script src="controller.js?v=1.0.49"></script>
 </body>
 </html>

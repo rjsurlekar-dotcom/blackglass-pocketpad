@@ -6,14 +6,20 @@
   const INPUT_VERSION = 1;
   const KEEPALIVE_MS = 40;
   const MAX_BUFFERED_BYTES = 20;
-  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v3';
+  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v4';
+  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v3';
   const LEGACY_STORAGE_KEY = 'blackglass-pocketpad-precision-v2';
+  const DRIVE_BUTTONS = new Map([
+    [0x1000, '×'], [0x2000, '○'], [0x4000, '□'], [0x8000, '△'], [0x0100, 'L1'], [0x0200, 'R1']
+  ]);
   const elements = Object.fromEntries([
     'connection-label', 'player-label', 'latency-label', 'input-latency-label', 'packet-label', 'profile-label', 'game-title',
-    'motion-button', 'recenter-button', 'tune-button', 'fullscreen-button', 'controller-hint', 'notice', 'tuning-panel',
+    'layout-button', 'motion-button', 'recenter-button', 'tune-button', 'fullscreen-button', 'controller-hint', 'notice', 'tuning-panel',
     'close-tuning', 'gyro-target-select', 'gyro-sensitivity-slider', 'gyro-sensitivity-output', 'deadzone-slider',
     'deadzone-output', 'curve-slider', 'curve-output', 'smoothing-slider', 'smoothing-output', 'invert-gyro-x',
     'invert-gyro-y', 'steering-value', 'steering-mode', 'input-monitor', 'ack-monitor', 'motion-security-note',
+    'drive-side-select', 'drive-boost-select', 'drive-handbrake-select', 'drive-memory-note', 'smart-throttle',
+    'smart-boost-label', 'smart-handbrake-label',
     'pairing-overlay', 'pairing-button', 'pairing-copy', 'pairing-detail'
   ].map((id) => [id.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase()), document.getElementById(id)]));
   elements.connection = document.querySelector('.connection');
@@ -36,6 +42,8 @@
   let pingTimer;
   let rateTimer;
   let currentGameTitle = '';
+  let currentGameKey = '';
+  let currentLayout = 'gamepad';
   let motionEnabled = false;
   let motionPermission = 'unknown';
   let orientationQuaternion = null;
@@ -48,23 +56,63 @@
   let inputAckEma = null;
   let saved = loadSaved();
   let settings = calibration.sanitizeSettings(saved.settings);
+  let gamePreferences = sanitizeGamePreferences(saved.gamePreferences);
+  let driveConfig = defaultDriveConfig();
   const pairingConfig = readHostedPairingConfig();
 
   function loadSaved() {
     try {
       const current = localStorage.getItem(STORAGE_KEY);
+      const previous = localStorage.getItem(PREVIOUS_STORAGE_KEY);
       const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-      const value = JSON.parse(current || legacy || '{}');
+      const value = JSON.parse(current || previous || legacy || '{}');
       if (!value || typeof value !== 'object') return {};
-      if (current) return value;
-      const previous = value.settings && typeof value.settings === 'object' ? value.settings : {};
-      return { settings: { deadzone: previous.deadzone, responseCurve: previous.responseCurve, smoothingMs: 4 } };
+      if (current || previous) return value;
+      const legacySettings = value.settings && typeof value.settings === 'object' ? value.settings : {};
+      return { settings: { deadzone: legacySettings.deadzone, responseCurve: legacySettings.responseCurve, smoothingMs: 4 } };
     } catch { return {}; }
   }
 
   function saveSettings() {
-    saved = { settings: calibration.sanitizeSettings(settings) };
+    saved = { settings: calibration.sanitizeSettings(settings), gamePreferences: sanitizeGamePreferences(gamePreferences) };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch {}
+  }
+
+  function sanitizeDriveButton(value, fallback) {
+    const numeric = Number(value);
+    return DRIVE_BUTTONS.has(numeric) ? numeric : fallback;
+  }
+
+  function sanitizeGamePreferences(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+    const clean = {};
+    for (const [key, value] of Object.entries(input).slice(0, 80)) {
+      if (!/^[a-z0-9]{2,64}$/.test(key) || !value || typeof value !== 'object') continue;
+      clean[key] = {
+        layout: value.layout === 'drive' ? 'drive' : 'gamepad',
+        steeringSide: value.steeringSide === 'left' ? 'left' : 'right',
+        boostButton: sanitizeDriveButton(value.boostButton, 0x1000),
+        handbrakeButton: sanitizeDriveButton(value.handbrakeButton, 0x4000)
+      };
+    }
+    return clean;
+  }
+
+  function defaultDriveConfig() {
+    return {
+      steeringSide: settings.driveSteeringSide,
+      boostButton: settings.driveBoostButton,
+      handbrakeButton: settings.driveHandbrakeButton
+    };
+  }
+
+  function gameKey(title) {
+    const key = String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 64);
+    return key === 'blackglass' ? '' : key;
+  }
+
+  function looksLikeDrivingGame(title) {
+    return /(forza|need for speed|grand theft auto|gta|burnout|assetto|racing|race|rally|dirt|grid|f1\b|crew|carx|project cars|beamng|wreckfest)/i.test(String(title || ''));
   }
 
   function readHostedPairingConfig() {
@@ -335,7 +383,7 @@
     if (message.type === 'ready') {
       elements.playerLabel.textContent = `P${message.player}`;
       setGameContext(message.gameTitle);
-      elements.controllerHint.textContent = message.virtualGamepad ? 'Gamepad ready' : 'Menu input only';
+      elements.controllerHint.textContent = message.virtualGamepad ? (currentLayout === 'drive' ? 'Drive controls ready' : 'Gamepad ready') : 'Menu input only';
       return;
     }
     if (message.type === 'profile') return setGameContext(message.gameTitle);
@@ -369,14 +417,90 @@
     return delta > 0 && delta < 0x8000;
   }
 
+  function updateDriveUi() {
+    document.body.dataset.driveSteering = driveConfig.steeringSide;
+    elements.driveSideSelect.value = driveConfig.steeringSide;
+    elements.driveBoostSelect.value = String(driveConfig.boostButton);
+    elements.driveHandbrakeSelect.value = String(driveConfig.handbrakeButton);
+    elements.smartBoostLabel.textContent = `${DRIVE_BUTTONS.get(driveConfig.boostButton)} BOOST`;
+    elements.smartHandbrakeLabel.textContent = `${DRIVE_BUTTONS.get(driveConfig.handbrakeButton)} HANDBRAKE`;
+    elements.driveMemoryNote.textContent = currentGameKey
+      ? `Drive layout and actions are remembered for ${currentGameTitle}.`
+      : 'Start a game to save Drive layout and actions for that title.';
+  }
+
+  function persistCurrentGamePreference() {
+    if (!currentGameKey) return saveSettings();
+    gamePreferences[currentGameKey] = {
+      layout: currentLayout,
+      steeringSide: driveConfig.steeringSide,
+      boostButton: driveConfig.boostButton,
+      handbrakeButton: driveConfig.handbrakeButton
+    };
+    saveSettings();
+  }
+
+  function setLayout(layout, persist = false) {
+    const next = layout === 'drive' ? 'drive' : 'gamepad';
+    const changed = currentLayout !== next;
+    currentLayout = next;
+    document.body.dataset.layout = next;
+    document.body.dataset.profile = 'gamepad';
+    elements.layoutButton.setAttribute('aria-pressed', String(next === 'drive'));
+    elements.layoutButton.textContent = 'Drive';
+    elements.layoutButton.classList.remove('suggested');
+    elements.profileLabel.textContent = next === 'drive' ? 'Drive · saved per game' : 'PS5-style gamepad';
+    elements.controllerHint.textContent = next === 'drive' ? 'Drive controls ready' : 'Gamepad ready';
+    elements.gyroTargetSelect.disabled = next === 'drive';
+    elements.gyroTargetSelect.value = next === 'drive' ? 'left' : settings.gyroTarget;
+    updateDriveUi();
+    if (changed) {
+      resetAllInput();
+      if (motionEnabled) recenterMotion(true);
+    }
+    if (persist) {
+      clearTimeout(noticeTimer);
+      elements.notice.hidden = true;
+      persistCurrentGamePreference();
+    }
+  }
+
+  function updateDriveConfig(changes) {
+    driveConfig = {
+      steeringSide: changes.steeringSide === 'left' ? 'left' : (changes.steeringSide === 'right' ? 'right' : driveConfig.steeringSide),
+      boostButton: sanitizeDriveButton(changes.boostButton ?? driveConfig.boostButton, driveConfig.boostButton),
+      handbrakeButton: sanitizeDriveButton(changes.handbrakeButton ?? driveConfig.handbrakeButton, driveConfig.handbrakeButton)
+    };
+    if (!currentGameKey) {
+      settings.driveSteeringSide = driveConfig.steeringSide;
+      settings.driveBoostButton = driveConfig.boostButton;
+      settings.driveHandbrakeButton = driveConfig.handbrakeButton;
+    }
+    updateDriveUi();
+    persistCurrentGamePreference();
+  }
+
   function setGameContext(gameTitle) {
     const nextTitle = String(gameTitle || 'Blackglass').slice(0, 80);
-    if (currentGameTitle && currentGameTitle !== nextTitle) resetAnalog();
+    const changed = Boolean(currentGameTitle && currentGameTitle !== nextTitle);
+    if (changed) resetAllInput();
     currentGameTitle = nextTitle;
+    currentGameKey = gameKey(nextTitle);
     elements.gameTitle.textContent = nextTitle;
-    elements.profileLabel.textContent = 'PS5-style gamepad';
-    document.body.dataset.profile = 'gamepad';
+    const preference = currentGameKey ? gamePreferences[currentGameKey] : null;
+    driveConfig = preference ? {
+      steeringSide: preference.steeringSide,
+      boostButton: preference.boostButton,
+      handbrakeButton: preference.handbrakeButton
+    } : defaultDriveConfig();
+    setLayout(preference?.layout || 'gamepad', false);
+    const suggestDrive = !preference && looksLikeDrivingGame(nextTitle);
+    elements.layoutButton.classList.toggle('suggested', suggestDrive);
+    elements.layoutButton.title = suggestDrive ? 'Driving game detected · tap to use Drive controls' : 'Switch between Gamepad and Drive controls';
+    if (changed && suggestDrive) showNotice('Driving game detected. Tap Drive if you want the two-thumb driving layout.', 4200);
   }
+
+  function activeGyroTarget() { return currentLayout === 'drive' ? 'left' : settings.gyroTarget; }
 
   function sendJson(value) { sendTransport(JSON.stringify(value)); }
 
@@ -448,7 +572,35 @@
     if (!control) return;
     buttonPointers.delete(event.pointerId);
     if (![...buttonPointers.values()].some((entry) => entry.element === control.element)) control.element.classList.remove('active');
+    if (control.smartThrottle) control.element.classList.remove('throttle-active', 'boost-active', 'handbrake-active');
     recomputeButtons();
+  }
+
+  function updateSmartThrottle(event) {
+    const control = buttonPointers.get(event.pointerId);
+    if (!control?.smartThrottle) return;
+    event.preventDefault();
+    const newest = newestPointerEvent(event);
+    const rect = control.element.getBoundingClientRect();
+    const ratio = calibration.clamp((newest.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    const zone = ratio < .30 ? 'handbrake' : (ratio > .70 ? 'boost' : 'gas');
+    if (control.zone === zone) return;
+    control.zone = zone;
+    control.button = zone === 'boost' ? driveConfig.boostButton : (zone === 'handbrake' ? driveConfig.handbrakeButton : 0);
+    control.element.classList.toggle('boost-active', zone === 'boost');
+    control.element.classList.toggle('handbrake-active', zone === 'handbrake');
+    recomputeButtons();
+    vibrate(5);
+  }
+
+  function pressSmartThrottle(event) {
+    event.preventDefault();
+    try { elements.smartThrottle.setPointerCapture?.(event.pointerId); } catch {}
+    buttonPointers.set(event.pointerId, {
+      element: elements.smartThrottle, button: 0, trigger: 'right', smartThrottle: true, zone: ''
+    });
+    elements.smartThrottle.classList.add('throttle-active');
+    updateSmartThrottle(event);
   }
 
   function newestPointerEvent(event) {
@@ -486,7 +638,7 @@
     if ([...stickPointers.values()].some((entry) => entry.element === element)) return;
     try { element.setPointerCapture?.(event.pointerId); } catch {}
     stickPointers.set(event.pointerId, { element, side: element.dataset.stick });
-    if (motionEnabled && settings.gyroTarget === element.dataset.stick) recenterMotion(true);
+    if (motionEnabled && activeGyroTarget() === element.dataset.stick) recenterMotion(true);
     element.classList.add('active');
     updateStick(element, event);
     vibrate(5);
@@ -507,7 +659,7 @@
     pointer.element.querySelector('.stick-knob').style.transform = '';
     if (pointer.side === 'left') { state.leftX = 0; state.leftY = 0; }
     else { state.rightX = 0; state.rightY = 0; }
-    if (motionEnabled && settings.gyroTarget === pointer.side) recenterMotion(true);
+    if (motionEnabled && activeGyroTarget() === pointer.side) recenterMotion(true);
     queueState();
   }
 
@@ -519,12 +671,21 @@
     queueState();
   }
 
+  function resetAllInput() {
+    buttonPointers.clear(); stickPointers.clear();
+    state.buttons = 0; state.leftTrigger = 0; state.rightTrigger = 0;
+    for (const element of document.querySelectorAll('.active')) element.classList.remove('active');
+    elements.smartThrottle.classList.remove('throttle-active', 'boost-active', 'handbrake-active');
+    resetAnalog();
+  }
+
   function resetGyroAxes() {
     smoothedGyroX = 0; smoothedGyroY = 0;
-    if (settings.gyroTarget === 'left' && ![...stickPointers.values()].some((entry) => entry.side === 'left')) {
+    const target = activeGyroTarget();
+    if (target === 'left' && ![...stickPointers.values()].some((entry) => entry.side === 'left')) {
       state.leftX = 0; state.leftY = 0;
     }
-    if (settings.gyroTarget === 'right' && ![...stickPointers.values()].some((entry) => entry.side === 'right')) {
+    if (target === 'right' && ![...stickPointers.values()].some((entry) => entry.side === 'right')) {
       state.rightX = 0; state.rightY = 0;
     }
     updateGyroReadout(0, 0);
@@ -546,12 +707,13 @@
   function updateGyroReadout(x, y) {
     const amount = Math.min(100, Math.round(Math.hypot(x, y) * 100));
     elements.steeringValue.textContent = `${amount}%`;
-    elements.steeringMode.textContent = motionEnabled ? `GYRO → ${settings.gyroTarget === 'left' ? 'L' : 'R'} STICK` : 'GYRO OFF';
+    elements.steeringMode.textContent = motionEnabled ? `GYRO → ${activeGyroTarget() === 'left' ? 'L' : 'R'} STICK` : 'GYRO OFF';
   }
 
   function applyMotion() {
     if (!motionEnabled || !orientationQuaternion || !motionCenterQuaternion) return;
-    if ([...stickPointers.values()].some((entry) => entry.side === settings.gyroTarget)) return;
+    const target = activeGyroTarget();
+    if ([...stickPointers.values()].some((entry) => entry.side === target)) return;
     const relative = calibration.relativeQuaternion(motionCenterQuaternion, orientationQuaternion);
     const toDegrees = 180 / Math.PI;
     const horizontalDegrees = 2 * Math.atan2(relative[3], relative[0]) * toDegrees;
@@ -565,7 +727,7 @@
     smoothedGyroX = calibration.smoothAxis(smoothedGyroX, targetX, delta, settings.smoothingMs);
     smoothedGyroY = calibration.smoothAxis(smoothedGyroY, targetY, delta, settings.smoothingMs);
     lastMotionAt = now;
-    if (settings.gyroTarget === 'left') {
+    if (target === 'left') {
       state.leftX = Math.round(smoothedGyroX * 32767); state.leftY = Math.round(smoothedGyroY * 32767);
     } else {
       state.rightX = Math.round(smoothedGyroX * 32767); state.rightY = Math.round(smoothedGyroY * 32767);
@@ -629,7 +791,8 @@
 
   function applySettingsToUi() {
     settings = calibration.sanitizeSettings(settings);
-    elements.gyroTargetSelect.value = settings.gyroTarget;
+    elements.gyroTargetSelect.value = currentLayout === 'drive' ? 'left' : settings.gyroTarget;
+    elements.gyroTargetSelect.disabled = currentLayout === 'drive';
     elements.gyroSensitivitySlider.value = String(Math.round(settings.gyroSensitivity * 100));
     elements.gyroSensitivityOutput.value = `${Math.round(settings.gyroSensitivity * 100)}%`;
     elements.deadzoneSlider.value = String(settings.deadzone * 100);
@@ -640,8 +803,11 @@
     elements.smoothingOutput.value = `${Math.round(settings.smoothingMs)} ms`;
     elements.invertGyroX.checked = settings.invertGyroX;
     elements.invertGyroY.checked = settings.invertGyroY;
+    updateDriveUi();
     elements.motionSecurityNote.textContent = globalThis.isSecureContext
-      ? 'Gyro is optional and applies to the selected analogue stick. Touching that stick temporarily takes priority.'
+      ? (currentLayout === 'drive'
+          ? 'Drive always sends gyro to steering. Touching the steering area temporarily takes priority.'
+          : 'Gyro is optional and applies to the selected analogue stick. Touching that stick temporarily takes priority.')
       : 'Touch input is direct. Gyro requires the secure page opened by the Blackglass QR.';
     saveSettings();
     if (motionEnabled) recenterMotion(true);
@@ -670,12 +836,24 @@
     element.addEventListener('lostpointercapture', endStick);
   }
 
+  elements.smartThrottle.addEventListener('pointerdown', pressSmartThrottle);
+  elements.smartThrottle.addEventListener('pointermove', updateSmartThrottle);
+  elements.smartThrottle.addEventListener('pointerrawupdate', updateSmartThrottle);
+  elements.smartThrottle.addEventListener('pointerup', releaseControl);
+  elements.smartThrottle.addEventListener('pointercancel', releaseControl);
+  elements.smartThrottle.addEventListener('lostpointercapture', releaseControl);
+
+  elements.layoutButton.addEventListener('click', () => setLayout(currentLayout === 'drive' ? 'gamepad' : 'drive', true));
   elements.motionButton.addEventListener('click', enableMotion);
   elements.recenterButton.addEventListener('click', () => recenterMotion());
   elements.tuneButton.addEventListener('click', () => { elements.tuningPanel.hidden = false; });
   elements.closeTuning.addEventListener('click', () => { elements.tuningPanel.hidden = true; });
   elements.fullscreenButton.addEventListener('click', enterFullscreen);
   elements.pairingButton.addEventListener('click', connectHosted);
+
+  elements.driveSideSelect.addEventListener('change', () => updateDriveConfig({ steeringSide: elements.driveSideSelect.value }));
+  elements.driveBoostSelect.addEventListener('change', () => updateDriveConfig({ boostButton: Number(elements.driveBoostSelect.value) }));
+  elements.driveHandbrakeSelect.addEventListener('change', () => updateDriveConfig({ handbrakeButton: Number(elements.driveHandbrakeSelect.value) }));
 
   const settingListeners = [
     [elements.gyroTargetSelect, 'change', () => { resetGyroAxes(); settings.gyroTarget = elements.gyroTargetSelect.value; }],
@@ -700,8 +878,7 @@
   window.addEventListener('online', connect);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
-    buttonPointers.clear(); stickPointers.clear(); state.buttons = 0; state.leftTrigger = 0; state.rightTrigger = 0;
-    resetAnalog();
+    resetAllInput();
     sendState();
   });
   document.addEventListener('contextmenu', (event) => event.preventDefault());
