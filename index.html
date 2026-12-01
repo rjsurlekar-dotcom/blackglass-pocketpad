@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Blackglass PocketPad</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1.0.50">
-  <link rel="stylesheet" href="controller.css?v=1.0.50">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.51">
+  <link rel="stylesheet" href="controller.css?v=1.0.51">
 </head>
 <body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right" data-gamepad-swapped="false" data-output-style="playstation" data-aspect="standard">
   <main class="controller-shell">
@@ -121,7 +121,7 @@
       <label><span>Accelerator slide · Handbrake</span><select id="drive-handbrake-select"><option value="16384">Square □</option><option value="4096">Cross ×</option><option value="8192">Circle ○</option><option value="32768">Triangle △</option><option value="256">L1</option><option value="512">R1</option></select></label>
       <label><span>Gyro controls</span><select id="gyro-target-select"><option value="right">Right stick · aim/camera</option><option value="left">Left stick · movement/steering</option></select></label>
       <label><span>Gyro sensitivity <output id="gyro-sensitivity-output">100%</output></span><input id="gyro-sensitivity-slider" type="range" min="25" max="200" value="100"></label>
-      <label><span>Gyro smoothing <output id="smoothing-output">4 ms</output></span><input id="smoothing-slider" type="range" min="0" max="40" value="4"></label>
+      <label><span>Gyro smoothing <output id="smoothing-output">10 ms</output></span><input id="smoothing-slider" type="range" min="0" max="40" value="10"></label>
       <label><span>Stick deadzone <output id="deadzone-output">3.0%</output></span><input id="deadzone-slider" type="range" min="0" max="20" step="0.5" value="3"></label>
       <label><span>Stick response <output id="curve-output">1.00</output></span><input id="curve-slider" type="range" min="60" max="180" value="100"></label>
       <label class="toggle-setting"><span>Invert gyro horizontal</span><input id="invert-gyro-x" type="checkbox"></label>
@@ -143,7 +143,7 @@
 
   <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
   <div class="notice" id="notice" hidden></div>
-  <script src="calibration.js?v=1.0.50"></script>
-  <script src="controller.js?v=1.0.50"></script>
+  <script src="calibration.js?v=1.0.51"></script>
+  <script src="controller.js?v=1.0.51"></script>
 </body>
 </html>

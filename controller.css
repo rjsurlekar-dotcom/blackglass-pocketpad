@@ -123,7 +123,10 @@ body[data-gamepad-swapped="true"] .right-zone { order: 1; }
 .drive-steering-zone { display: grid; }
 .drive-steering { width: 100%; height: 100%; border: 0; border-radius: inherit; background: transparent; }
 .drive-steering::before { display: none; }
-.drive-steering .stick-ring { width: min(72%,54vh,200px); }
+.drive-steering { justify-items: end; padding-right: clamp(10px,3vw,30px); }
+body[data-drive-steering="left"] .drive-steering { justify-items: start; padding-right: 0; padding-left: clamp(10px,3vw,30px); }
+.drive-steering .stick-ring { width: min(90%,68vh,270px); max-height: 94%; }
+.drive-steering .stick-knob { width: 64%; }
 .drive-steering-copy { position: absolute; z-index: 3; left: 12px; top: 10px; display: grid; gap: 2px; pointer-events: none; }
 .drive-steering-copy small { color: rgba(255,255,255,.28); font-size: 6px; font-weight: 800; letter-spacing: .12em; }
 .drive-steering-copy span { color: var(--muted); font-size: 8px; }

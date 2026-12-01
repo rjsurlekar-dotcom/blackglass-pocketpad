@@ -12,7 +12,7 @@
     rightAngle: 42,
     deadzone: 0.03,
     responseCurve: 1,
-    smoothingMs: 4,
+    smoothingMs: 10,
     gyroTarget: 'right',
     motionMode: 'gamepad',
     outputMode: 'auto',

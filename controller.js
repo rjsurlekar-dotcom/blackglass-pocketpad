@@ -6,9 +6,9 @@
   const INPUT_VERSION = 1;
   const KEEPALIVE_MS = 40;
   const MAX_BUFFERED_BYTES = 20;
-  const MIN_DIGITAL_PRESS_MS = 16;
-  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v5';
-  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v4';
+  const MIN_DIGITAL_PRESS_MS = 50;
+  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v6';
+  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v5';
   const LEGACY_STORAGE_KEY = 'blackglass-pocketpad-precision-v2';
   const DRIVE_BUTTONS = new Map([
     [0x1000, '×'], [0x2000, '○'], [0x4000, '□'], [0x8000, '△'], [0x0100, 'L1'], [0x0200, 'R1']
@@ -69,13 +69,17 @@
   function loadSaved() {
     try {
       const current = localStorage.getItem(STORAGE_KEY);
-      const previous = localStorage.getItem(PREVIOUS_STORAGE_KEY);
+      const previous = localStorage.getItem(PREVIOUS_STORAGE_KEY) || localStorage.getItem('blackglass-pocketpad-gamepad-v4') || localStorage.getItem('blackglass-pocketpad-gamepad-v3');
       const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
       const value = JSON.parse(current || previous || legacy || '{}');
       if (!value || typeof value !== 'object') return {};
-      if (current || previous) return value;
+      if (current) return value;
+      if (previous) {
+        if (value.settings?.smoothingMs === 4) value.settings.smoothingMs = 10;
+        return value;
+      }
       const legacySettings = value.settings && typeof value.settings === 'object' ? value.settings : {};
-      return { settings: { deadzone: legacySettings.deadzone, responseCurve: legacySettings.responseCurve, smoothingMs: 4 } };
+      return { settings: { deadzone: legacySettings.deadzone, responseCurve: legacySettings.responseCurve, smoothingMs: 10 } };
     } catch { return {}; }
   }
 
@@ -698,9 +702,11 @@
     const event = newestPointerEvent(originalEvent);
     const ring = element.querySelector('.stick-ring').getBoundingClientRect();
     const knob = element.querySelector('.stick-knob').getBoundingClientRect();
-    const radius = Math.max(1, (Math.min(ring.width, ring.height) - Math.max(knob.width, knob.height)) * .46);
+    const radius = element.classList.contains('drive-steering')
+      ? Math.max(1, ring.width * .42)
+      : Math.max(1, (Math.min(ring.width, ring.height) - Math.max(knob.width, knob.height)) * .46);
     let x = (event.clientX - (ring.left + ring.width / 2)) / radius;
-    let y = (event.clientY - (ring.top + ring.height / 2)) / radius;
+    let y = element.classList.contains('drive-steering') ? 0 : (event.clientY - (ring.top + ring.height / 2)) / radius;
     const magnitude = Math.hypot(x, y);
     if (magnitude > 1) { x /= magnitude; y /= magnitude; }
     const shaped = calibration.shapeAxis(Math.min(1, Math.hypot(x, y)), settings.deadzone, settings.responseCurve);
@@ -813,7 +819,8 @@
     const rightTouched = [...stickPointers.values()].some((entry) => entry.side === 'right');
     if (mode !== 'antigrav' && (leftTouched && target === 'left' || rightTouched && target === 'right')) return;
     const rotation = calibration.relativeRotationDegrees(motionCenterQuaternion, orientationQuaternion);
-    let targetX = calibration.shapeAxis(calibration.clamp(rotation.z / (mode === 'wheel' ? 42 : 30) * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
+    const steeringDegrees = mode === 'wheel' ? calibration.relativeTwistDegrees(motionCenterQuaternion, orientationQuaternion) : rotation.z;
+    let targetX = calibration.shapeAxis(calibration.clamp(steeringDegrees / (mode === 'wheel' ? 42 : 30) * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
     let targetY = mode === 'wheel' ? 0 : calibration.shapeAxis(calibration.clamp(-rotation.x / 24 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
     let targetStrafe = mode === 'antigrav' ? calibration.shapeAxis(calibration.clamp(rotation.y / 26 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve) : 0;
     if (settings.invertGyroX) targetX *= -1;
