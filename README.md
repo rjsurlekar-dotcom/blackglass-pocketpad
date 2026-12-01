@@ -19,3 +19,9 @@ Both steering surfaces use their full rectangular touch panels, gyro remains
 optional, and up to four phones receive independent player slots. Control edges
 travel over the direct channel immediately; stale intermediate motion is
 coalesced instead of queued.
+
+The top edge stays clear of mobile browser controls and the utility dock lives
+at the bottom. Swap exchanges complete hand blocks. Per-game Settings remember
+Xbox or PlayStation-compatible output, Gamepad/Drive, handed layout and motion
+mode. Drive motion is steering-only; the Redout-style Anti-grav model separates
+steering, strafe and pitch across the two virtual sticks.

@@ -10,32 +10,33 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #050606; color: white; overscroll-behavior: none; }
+html, body { width: 100%; height: 100%; min-height: 100dvh; margin: 0; overflow: hidden; background: #050606; color: white; overscroll-behavior: none; }
 body { touch-action: none; user-select: none; -webkit-user-select: none; }
 button, select, input { font: inherit; color: inherit; }
 button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); background: var(--panel); touch-action: none; }
 button.active, button:active { border-color: rgba(216,255,62,.9); background: rgba(216,255,62,.2); box-shadow: 0 0 24px rgba(216,255,62,.13) inset; }
 
 .controller-shell {
-  height: 100%;
-  padding: max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  height: 100dvh;
+  padding: 0 max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
   display: grid;
-  grid-template-rows: 38px 46px minmax(0,1fr);
+  grid-template-rows: max(12px,calc(env(safe-area-inset-top) + var(--visual-top-inset,0px))) 46px minmax(0,1fr) 34px;
   gap: clamp(4px,1vh,7px);
   background: radial-gradient(circle at 50% -20%,rgba(216,255,62,.1),transparent 48%),linear-gradient(155deg,#0a0d0d,#020303 60%);
 }
 
-.status-bar { min-width: 0; display: flex; align-items: center; gap: clamp(4px,1vw,8px); }
+.top-safe-zone { min-width: 0; min-height: 0; pointer-events: none; }
+.status-bar { min-width: 0; display: flex; align-items: center; justify-content: center; gap: clamp(4px,1vw,8px); }
 .brand, .connection, .metrics, .game-context { display: flex; align-items: center; }
 .brand { flex: 0 0 auto; gap: 7px; letter-spacing: .14em; font-size: 10px; }
 .brand-mark { display: inline-flex; gap: 2px; transform: skewX(-12deg); }
 .brand-mark i { width: 4px; height: 14px; border-radius: 4px; background: var(--accent); }
-.connection { flex: 0 0 auto; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.04); font-size: 10px; }
+.connection { flex: 0 0 auto; gap: 5px; height: 29px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.04); font-size: 10px; }
 .connection i { width: 7px; height: 7px; border-radius: 50%; background: #ffb14a; box-shadow: 0 0 12px currentColor; }
 .connection.connected i { background: var(--accent); }.connection.error i { background: var(--red); }.connection strong { color: var(--accent); }
-.metrics { min-width: 0; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 9px; }
+.connection span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.metrics { display: none; min-width: 0; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 9px; }
 .metrics span { white-space: nowrap; }
-.status-bar .utility-button:first-of-type { margin-left: auto; }
 .utility-button { flex: 0 0 auto; height: 30px; min-height: 30px; padding: 0 9px; border-radius: 9px; font-size: 9px; white-space: nowrap; }
 .utility-button.enabled { color: #050606; background: var(--accent); border-color: var(--accent); }
 .mode-button[aria-pressed="true"] { color: #050606; background: var(--accent); border-color: var(--accent); }
@@ -60,6 +61,9 @@ body[data-layout="drive"] .shoulder-row .trigger { display: none; }
 .side-zone { padding: clamp(5px,1.1vw,9px); display: grid; align-items: stretch; gap: clamp(4px,.8vw,7px); }
 .left-zone { grid-template-columns: minmax(110px,.72fr) minmax(0,1fr); }
 .right-zone { grid-template-columns: minmax(0,1fr) minmax(110px,.72fr); }
+.left-zone { order: 1; }.center-zone { order: 2; }.right-zone { order: 3; }
+body[data-gamepad-swapped="true"] .left-zone { order: 3; }
+body[data-gamepad-swapped="true"] .right-zone { order: 1; }
 .center-zone { padding: 6px; display: grid; grid-template-rows: minmax(0,1fr) auto auto; align-items: center; gap: 5px; }
 
 /* The rectangular stick is the hit target. The circle is only its visual guide,
@@ -83,6 +87,14 @@ body[data-layout="drive"] .shoulder-row .trigger { display: none; }
 .face-buttons button { width: 94%; height: 94%; min-width: 0; min-height: 0; place-self: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%,rgba(255,255,255,.18),rgba(255,255,255,.05)); }
 .face-y { grid-area: 1/2; color: #75dca0; }.face-x { grid-area: 2/1; color: #e59bf2; }.face-b { grid-area: 2/3; color: #ff8b92; }.face-a { grid-area: 3/2; color: #82cfff; }
 .face-buttons b { font-size: clamp(18px,3vw,25px); line-height: 1; }
+[data-output-style="xbox"] [data-xbox] { font-size: 0; }
+[data-output-style="xbox"] [data-xbox]::after { content: attr(data-xbox); font-size: initial; }
+[data-output-style="playstation"] [data-ps] { font-size: 0; }
+[data-output-style="playstation"] [data-ps]::after { content: attr(data-ps); font-size: initial; }
+.shoulder [data-xbox]::after,.trigger [data-xbox]::after,.shoulder [data-ps]::after,.trigger [data-ps]::after { font-size: 12px; }
+.face-buttons [data-xbox]::after,.face-buttons [data-ps]::after { font-size: clamp(18px,3vw,25px); }
+.center-buttons [data-xbox]::after,.center-buttons [data-ps]::after { font-size: 6px; }
+.home-button [data-xbox]::after,.home-button [data-ps]::after { font-size: 9px; }
 
 .center-buttons { min-height: 0; display: grid; grid-template-rows: repeat(3,minmax(32px,1fr)); gap: 5px; }
 .center-buttons button { width: 100%; min-width: 0; min-height: 32px; padding: 2px; border-radius: 11px; }
@@ -134,19 +146,19 @@ body[data-drive-steering="left"] .drive-steering-zone { order: 1; }body[data-dri
 
 .pairing-overlay { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 28px; text-align: center; background: radial-gradient(circle at 50% 15%,rgba(216,255,62,.14),transparent 45%),#050606; }
 .pairing-overlay > .brand-mark i { width: 7px; height: 24px; }.pairing-overlay > small { margin-top: 8px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .18em; }.pairing-overlay h1 { margin: 0; font-size: clamp(28px,6vw,50px); }.pairing-overlay p { max-width: 46ch; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }.pairing-overlay button { min-width: min(320px,80vw); margin-top: 10px; padding: 0 24px; border-color: var(--accent); border-radius: 14px; color: #050606; background: var(--accent); font-size: 13px; font-weight: 800; }.pairing-overlay button:disabled { opacity: .55; }.pairing-overlay em { color: var(--muted); font-size: 9px; font-style: normal; }
-.notice { position: fixed; z-index: 80; left: 50%; bottom: max(10px,env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: 88vw; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10,14,14,.96); box-shadow: 0 18px 50px rgba(0,0,0,.5); font-size: 10px; text-align: center; }
+.notice { position: fixed; z-index: 80; left: 50%; bottom: max(43px,calc(env(safe-area-inset-bottom) + 38px)); transform: translateX(-50%); max-width: 88vw; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10,14,14,.96); box-shadow: 0 18px 50px rgba(0,0,0,.5); font-size: 10px; text-align: center; }
 .rotate-message { display: none; position: fixed; inset: 0; z-index: 90; place-items: center; align-content: center; gap: 8px; text-align: center; background: #050606; }.rotate-message span { color: var(--muted); font-size: 13px; }
 
 @media (orientation: portrait) and (max-width: 720px) { .rotate-message { display: grid; }.controller-shell { visibility: hidden; } }
 @media (max-height: 430px) {
-  .controller-shell { grid-template-rows: 34px 42px minmax(0,1fr); gap: 4px; }
-  .status-bar { gap: 4px; }.connection { height: 28px; padding: 0 6px; }.utility-button { height: 28px; min-height: 28px; padding: 0 7px; }
+  .controller-shell { grid-template-rows: max(10px,calc(env(safe-area-inset-top) + var(--visual-top-inset,0px))) 42px minmax(0,1fr) 30px; gap: 4px; }
+  .status-bar { gap: 4px; }.connection { height: 27px; padding: 0 6px; }.utility-button { height: 27px; min-height: 27px; padding: 0 7px; }
   .side-zone,.center-zone { border-radius: 16px; }.tuning-panel { padding: 11px; }.tuning-grid { grid-template-columns: repeat(4,minmax(120px,1fr)); }.tuning-grid label { min-height: 52px; }.input-diagnostic { min-height: 32px; }
 }
 @media (max-width: 760px) {
   .brand b, #packet-label, #latency-label { display: none; }.brand { gap: 3px; }.metrics { font-size: 8px; }.connection { padding: 0 6px; }
   .utility-button { width: 32px; min-width: 32px; padding: 0; font-size: 0; }
-  #layout-button::after { content: "DR"; font-size: 8px; }#motion-button::after { content: "GY"; font-size: 8px; }#recenter-button::after { content: "⌖"; font-size: 13px; }#tune-button::after { content: "⚙"; font-size: 13px; }#fullscreen-button::after { content: "⛶"; font-size: 13px; }
+  #layout-button::after { content: "DR"; font-size: 8px; }#swap-button::after { content: "⇄"; font-size: 13px; }#motion-button::after { content: "GY"; font-size: 8px; }#recenter-button::after { content: "⌖"; font-size: 13px; }#tune-button::after { content: "⚙"; font-size: 13px; }#fullscreen-button::after { content: "⛶"; font-size: 13px; }
   .control-deck { grid-template-columns: minmax(0,1fr) minmax(68px,.22fr) minmax(0,1fr); }
   .tuning-grid { grid-template-columns: repeat(2,minmax(120px,1fr)); }.input-diagnostic { align-items: flex-start; flex-direction: column; justify-content: center; }
 }
@@ -156,3 +168,9 @@ body[data-drive-steering="left"] .drive-steering-zone { order: 1; }body[data-dri
   .face-buttons, .dpad { max-width: 116px; }.center-zone { padding: 4px; }.center-buttons { gap: 3px; }.center-buttons button { min-height: 29px; }.stick::before { display: none; }.stick-click { right: 4px; bottom: 4px; min-width: 30px; min-height: 25px; height: 25px; }
   .drive-deck { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; }.drive-action-zone { grid-template-rows: minmax(0,1fr) minmax(72px,.52fr); padding: 5px; gap: 4px; }.drive-pedals { grid-template-columns: minmax(78px,.72fr) minmax(126px,1.35fr); gap: 4px; }.drive-action-top { gap: 4px; }.drive-action-top .dpad,.drive-action-top .face-buttons { max-width: 96px; max-height: 96px; }.smart-action { padding: 3px; font-size: 5px; }.drive-steering-copy { left: 8px; top: 7px; }.drive-steering-copy span { display: none; }
 }
+
+body[data-aspect="square"] .controller-shell { grid-template-rows: max(13px,calc(env(safe-area-inset-top) + var(--visual-top-inset,0px))) 44px minmax(0,1fr) 34px; }
+body[data-aspect="square"] .control-deck { grid-template-columns: minmax(0,1fr) minmax(64px,.21fr) minmax(0,1fr); }
+body[data-aspect="square"] .left-zone { grid-template-columns: minmax(98px,.8fr) minmax(0,1fr); }
+body[data-aspect="square"] .right-zone { grid-template-columns: minmax(0,1fr) minmax(98px,.8fr); }
+body[data-aspect="wide"] .control-deck { grid-template-columns: minmax(0,1.08fr) minmax(80px,.2fr) minmax(0,1.08fr); }

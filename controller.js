@@ -7,20 +7,20 @@
   const KEEPALIVE_MS = 40;
   const MAX_BUFFERED_BYTES = 20;
   const MIN_DIGITAL_PRESS_MS = 16;
-  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v4';
-  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v3';
+  const STORAGE_KEY = 'blackglass-pocketpad-gamepad-v5';
+  const PREVIOUS_STORAGE_KEY = 'blackglass-pocketpad-gamepad-v4';
   const LEGACY_STORAGE_KEY = 'blackglass-pocketpad-precision-v2';
   const DRIVE_BUTTONS = new Map([
     [0x1000, '×'], [0x2000, '○'], [0x4000, '□'], [0x8000, '△'], [0x0100, 'L1'], [0x0200, 'R1']
   ]);
   const elements = Object.fromEntries([
     'connection-label', 'player-label', 'latency-label', 'input-latency-label', 'packet-label', 'profile-label', 'game-title',
-    'layout-button', 'motion-button', 'recenter-button', 'tune-button', 'fullscreen-button', 'controller-hint', 'notice', 'tuning-panel',
+    'layout-button', 'swap-button', 'motion-button', 'recenter-button', 'tune-button', 'fullscreen-button', 'controller-hint', 'notice', 'tuning-panel',
     'close-tuning', 'gyro-target-select', 'gyro-sensitivity-slider', 'gyro-sensitivity-output', 'deadzone-slider',
     'deadzone-output', 'curve-slider', 'curve-output', 'smoothing-slider', 'smoothing-output', 'invert-gyro-x',
     'invert-gyro-y', 'steering-value', 'steering-mode', 'input-monitor', 'ack-monitor', 'motion-security-note',
     'drive-side-select', 'drive-boost-select', 'drive-handbrake-select', 'drive-memory-note', 'smart-throttle',
-    'smart-boost-label', 'smart-handbrake-label',
+    'smart-boost-label', 'smart-handbrake-label', 'output-mode-select', 'motion-mode-select', 'gamepad-swap-select',
     'pairing-overlay', 'pairing-button', 'pairing-copy', 'pairing-detail'
   ].map((id) => [id.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase()), document.getElementById(id)]));
   elements.connection = document.querySelector('.connection');
@@ -53,6 +53,11 @@
   let lastMotionAt = 0;
   let smoothedGyroX = 0;
   let smoothedGyroY = 0;
+  let smoothedGyroStrafe = 0;
+  let gamepadSwapped = false;
+  let motionMode = 'gamepad';
+  let outputMode = 'auto';
+  let virtualReady = false;
   let noticeTimer;
   let inputAckEma = null;
   let saved = loadSaved();
@@ -91,6 +96,9 @@
       if (!/^[a-z0-9]{2,64}$/.test(key) || !value || typeof value !== 'object') continue;
       clean[key] = {
         layout: value.layout === 'drive' ? 'drive' : 'gamepad',
+        gamepadSwapped: Boolean(value.gamepadSwapped),
+        motionMode: ['gamepad', 'wheel', 'antigrav'].includes(value.motionMode) ? value.motionMode : 'gamepad',
+        outputMode: ['auto', 'xbox', 'playstation'].includes(value.outputMode) ? value.outputMode : 'auto',
         steeringSide: value.steeringSide === 'left' ? 'left' : 'right',
         boostButton: sanitizeDriveButton(value.boostButton, 0x1000),
         handbrakeButton: sanitizeDriveButton(value.handbrakeButton, 0x4000)
@@ -114,6 +122,16 @@
 
   function looksLikeDrivingGame(title) {
     return /(forza|need for speed|grand theft auto|gta|burnout|assetto|racing|race|rally|dirt|grid|f1\b|crew|carx|project cars|beamng|wreckfest)/i.test(String(title || ''));
+  }
+
+  function looksLikeAntigravGame(title) {
+    return /(redout|wipeout|antigrav|anti-grav|pacer)/i.test(String(title || ''));
+  }
+
+  function automaticOutputMode(title) {
+    return /(god of war|horizon zero dawn|horizon forbidden west|spider-man|uncharted|last of us|ghost of tsushima|ratchet|returnal|sackboy)/i.test(String(title || ''))
+      ? 'playstation'
+      : 'xbox';
   }
 
   function readHostedPairingConfig() {
@@ -207,6 +225,7 @@
     vibrate(20);
     elements.pairingOverlay.hidden = true;
     elements.pairingButton.disabled = false;
+    sendOutputPreference();
   }
 
   function transportClosed(message = 'Reconnecting…') {
@@ -384,7 +403,18 @@
     if (message.type === 'ready') {
       elements.playerLabel.textContent = `P${message.player}`;
       setGameContext(message.gameTitle);
-      elements.controllerHint.textContent = message.virtualGamepad ? (currentLayout === 'drive' ? 'Drive controls ready' : 'Gamepad ready') : 'Menu input only';
+      virtualReady = Boolean(message.virtualReady);
+      elements.controllerHint.textContent = message.virtualGamepad
+        ? (virtualReady ? 'Windows controller ready' : 'Registering controller…')
+        : 'Menu input only';
+      return;
+    }
+    if (message.type === 'virtual-ready') {
+      virtualReady = Boolean(message.ready);
+      elements.controllerHint.textContent = virtualReady ? 'Windows controller ready' : 'Registering controller…';
+      elements.ackMonitor.textContent = virtualReady
+        ? `${message.output === 'playstation' ? 'PlayStation' : 'Xbox'} controller registered in Windows`
+        : 'Windows controller registration is pending';
       return;
     }
     if (message.type === 'profile') return setGameContext(message.gameTitle);
@@ -426,14 +456,35 @@
     elements.smartBoostLabel.textContent = `${DRIVE_BUTTONS.get(driveConfig.boostButton)} BOOST`;
     elements.smartHandbrakeLabel.textContent = `${DRIVE_BUTTONS.get(driveConfig.handbrakeButton)} HANDBRAKE`;
     elements.driveMemoryNote.textContent = currentGameKey
-      ? `Drive layout and actions are remembered for ${currentGameTitle}.`
-      : 'Start a game to save Drive layout and actions for that title.';
+      ? `Layout, motion and output are remembered for ${currentGameTitle}.`
+      : 'Start a game to save controller choices for that title.';
+  }
+
+  function resolvedOutputMode() {
+    return outputMode === 'auto' ? automaticOutputMode(currentGameTitle) : outputMode;
+  }
+
+  function sendOutputPreference() {
+    const resolved = resolvedOutputMode();
+    document.body.dataset.outputStyle = resolved === 'playstation' ? 'playstation' : 'xbox';
+    if (activeTransport()) sendJson({ type: 'output-mode', mode: resolved });
+  }
+
+  function updateSwapUi() {
+    document.body.dataset.gamepadSwapped = String(gamepadSwapped);
+    elements.gamepadSwapSelect.value = gamepadSwapped ? 'swapped' : 'standard';
+    const swapped = currentLayout === 'drive' ? driveConfig.steeringSide === 'left' : gamepadSwapped;
+    elements.swapButton.setAttribute('aria-pressed', String(swapped));
+    elements.swapButton.title = currentLayout === 'drive' ? 'Swap steering and action sides' : 'Swap the complete left and right hand blocks';
   }
 
   function persistCurrentGamePreference() {
     if (!currentGameKey) return saveSettings();
     gamePreferences[currentGameKey] = {
       layout: currentLayout,
+      gamepadSwapped,
+      motionMode,
+      outputMode,
       steeringSide: driveConfig.steeringSide,
       boostButton: driveConfig.boostButton,
       handbrakeButton: driveConfig.handbrakeButton
@@ -450,11 +501,13 @@
     elements.layoutButton.setAttribute('aria-pressed', String(next === 'drive'));
     elements.layoutButton.textContent = 'Drive';
     elements.layoutButton.classList.remove('suggested');
-    elements.profileLabel.textContent = next === 'drive' ? 'Drive · saved per game' : 'PS5-style gamepad';
+    const style = resolvedOutputMode() === 'playstation' ? 'PlayStation' : 'Xbox';
+    elements.profileLabel.textContent = next === 'drive' ? `Drive · ${style}` : `${style} gamepad`;
     elements.controllerHint.textContent = next === 'drive' ? 'Drive controls ready' : 'Gamepad ready';
     elements.gyroTargetSelect.disabled = next === 'drive';
     elements.gyroTargetSelect.value = next === 'drive' ? 'left' : settings.gyroTarget;
     updateDriveUi();
+    updateSwapUi();
     if (changed) {
       resetAllInput();
       if (motionEnabled) recenterMotion(true);
@@ -478,7 +531,20 @@
       settings.driveHandbrakeButton = driveConfig.handbrakeButton;
     }
     updateDriveUi();
+    updateSwapUi();
     persistCurrentGamePreference();
+  }
+
+  function setGamepadSwapped(swapped, persist = true) {
+    gamepadSwapped = Boolean(swapped);
+    updateSwapUi();
+    if (persist) persistCurrentGamePreference();
+  }
+
+  function toggleSwap() {
+    if (currentLayout === 'drive') updateDriveConfig({ steeringSide: driveConfig.steeringSide === 'right' ? 'left' : 'right' });
+    else setGamepadSwapped(!gamepadSwapped);
+    vibrate(12);
   }
 
   function setGameContext(gameTitle) {
@@ -489,6 +555,9 @@
     currentGameKey = gameKey(nextTitle);
     elements.gameTitle.textContent = nextTitle;
     const preference = currentGameKey ? gamePreferences[currentGameKey] : null;
+    gamepadSwapped = preference?.gamepadSwapped ?? settings.gamepadSwapped;
+    motionMode = preference?.motionMode || (looksLikeAntigravGame(nextTitle) ? 'antigrav' : settings.motionMode);
+    outputMode = preference?.outputMode || settings.outputMode;
     driveConfig = preference ? {
       steeringSide: preference.steeringSide,
       boostButton: preference.boostButton,
@@ -499,9 +568,13 @@
     elements.layoutButton.classList.toggle('suggested', suggestDrive);
     elements.layoutButton.title = suggestDrive ? 'Driving game detected · tap to use Drive controls' : 'Switch between Gamepad and Drive controls';
     if (changed && suggestDrive) showNotice('Driving game detected. Tap Drive if you want the two-thumb driving layout.', 4200);
+    if (changed && !preference && looksLikeAntigravGame(nextTitle)) showNotice('Anti-grav motion ready: steer, strafe and pitch are kept separate.', 4200);
+    applySettingsToUi();
+    sendOutputPreference();
   }
 
-  function activeGyroTarget() { return currentLayout === 'drive' ? 'left' : settings.gyroTarget; }
+  function activeMotionMode() { return currentLayout === 'drive' ? 'wheel' : motionMode; }
+  function activeGyroTarget() { return activeMotionMode() === 'wheel' ? 'left' : settings.gyroTarget; }
 
   function sendJson(value) { sendTransport(JSON.stringify(value)); }
 
@@ -678,7 +751,7 @@
 
   function resetAnalog() {
     state.leftX = 0; state.leftY = 0; state.rightX = 0; state.rightY = 0;
-    smoothedGyroX = 0; smoothedGyroY = 0;
+    smoothedGyroX = 0; smoothedGyroY = 0; smoothedGyroStrafe = 0;
     for (const stick of document.querySelectorAll('.stick')) stick.querySelector('.stick-knob').style.transform = '';
     updateGyroReadout(0, 0);
     queueState();
@@ -694,7 +767,14 @@
   }
 
   function resetGyroAxes() {
-    smoothedGyroX = 0; smoothedGyroY = 0;
+    smoothedGyroX = 0; smoothedGyroY = 0; smoothedGyroStrafe = 0;
+    if (activeMotionMode() === 'antigrav') {
+      if (![...stickPointers.values()].some((entry) => entry.side === 'left')) { state.leftX = 0; state.leftY = 0; }
+      if (![...stickPointers.values()].some((entry) => entry.side === 'right')) { state.rightX = 0; state.rightY = 0; }
+      updateGyroReadout(0, 0);
+      queueState();
+      return;
+    }
     const target = activeGyroTarget();
     if (target === 'left' && ![...stickPointers.values()].some((entry) => entry.side === 'left')) {
       state.leftX = 0; state.leftY = 0;
@@ -721,32 +801,39 @@
   function updateGyroReadout(x, y) {
     const amount = Math.min(100, Math.round(Math.hypot(x, y) * 100));
     elements.steeringValue.textContent = `${amount}%`;
-    elements.steeringMode.textContent = motionEnabled ? `GYRO → ${activeGyroTarget() === 'left' ? 'L' : 'R'} STICK` : 'GYRO OFF';
+    const label = activeMotionMode() === 'antigrav' ? 'ANTI-GRAV' : (activeMotionMode() === 'wheel' ? 'WHEEL' : `${activeGyroTarget() === 'left' ? 'L' : 'R'} STICK`);
+    elements.steeringMode.textContent = motionEnabled ? `GYRO · ${label}` : 'GYRO OFF';
   }
 
   function applyMotion() {
     if (!motionEnabled || !orientationQuaternion || !motionCenterQuaternion) return;
     const target = activeGyroTarget();
-    if ([...stickPointers.values()].some((entry) => entry.side === target)) return;
-    const relative = calibration.relativeQuaternion(motionCenterQuaternion, orientationQuaternion);
-    const toDegrees = 180 / Math.PI;
-    const horizontalDegrees = 2 * Math.atan2(relative[3], relative[0]) * toDegrees;
-    const verticalDegrees = 2 * Math.atan2(relative[1], relative[0]) * toDegrees;
-    let targetX = calibration.shapeAxis(calibration.clamp(horizontalDegrees / 30 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
-    let targetY = calibration.shapeAxis(calibration.clamp(-verticalDegrees / 24 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
+    const mode = activeMotionMode();
+    const leftTouched = [...stickPointers.values()].some((entry) => entry.side === 'left');
+    const rightTouched = [...stickPointers.values()].some((entry) => entry.side === 'right');
+    if (mode !== 'antigrav' && (leftTouched && target === 'left' || rightTouched && target === 'right')) return;
+    const rotation = calibration.relativeRotationDegrees(motionCenterQuaternion, orientationQuaternion);
+    let targetX = calibration.shapeAxis(calibration.clamp(rotation.z / (mode === 'wheel' ? 42 : 30) * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
+    let targetY = mode === 'wheel' ? 0 : calibration.shapeAxis(calibration.clamp(-rotation.x / 24 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve);
+    let targetStrafe = mode === 'antigrav' ? calibration.shapeAxis(calibration.clamp(rotation.y / 26 * settings.gyroSensitivity, -1, 1), Math.min(.035, settings.deadzone), settings.responseCurve) : 0;
     if (settings.invertGyroX) targetX *= -1;
+    if (settings.invertGyroX) targetStrafe *= -1;
     if (settings.invertGyroY) targetY *= -1;
     const now = performance.now();
     const delta = now - (lastMotionAt || now);
     smoothedGyroX = calibration.smoothAxis(smoothedGyroX, targetX, delta, settings.smoothingMs);
     smoothedGyroY = calibration.smoothAxis(smoothedGyroY, targetY, delta, settings.smoothingMs);
+    smoothedGyroStrafe = calibration.smoothAxis(smoothedGyroStrafe, targetStrafe, delta, settings.smoothingMs);
     lastMotionAt = now;
-    if (target === 'left') {
+    if (mode === 'antigrav') {
+      if (!leftTouched) { state.leftX = Math.round(smoothedGyroX * 32767); state.leftY = 0; }
+      if (!rightTouched) { state.rightX = Math.round(smoothedGyroStrafe * 32767); state.rightY = Math.round(smoothedGyroY * 32767); }
+    } else if (target === 'left') {
       state.leftX = Math.round(smoothedGyroX * 32767); state.leftY = Math.round(smoothedGyroY * 32767);
     } else {
       state.rightX = Math.round(smoothedGyroX * 32767); state.rightY = Math.round(smoothedGyroY * 32767);
     }
-    updateGyroReadout(smoothedGyroX, smoothedGyroY);
+    updateGyroReadout(smoothedGyroX, mode === 'antigrav' ? Math.max(Math.abs(smoothedGyroStrafe), Math.abs(smoothedGyroY)) : smoothedGyroY);
     queueState();
   }
 
@@ -805,6 +892,9 @@
 
   function applySettingsToUi() {
     settings = calibration.sanitizeSettings(settings);
+    elements.outputModeSelect.value = outputMode;
+    elements.motionModeSelect.value = motionMode;
+    elements.gamepadSwapSelect.value = gamepadSwapped ? 'swapped' : 'standard';
     elements.gyroTargetSelect.value = currentLayout === 'drive' ? 'left' : settings.gyroTarget;
     elements.gyroTargetSelect.disabled = currentLayout === 'drive';
     elements.gyroSensitivitySlider.value = String(Math.round(settings.gyroSensitivity * 100));
@@ -818,10 +908,14 @@
     elements.invertGyroX.checked = settings.invertGyroX;
     elements.invertGyroY.checked = settings.invertGyroY;
     updateDriveUi();
+    updateSwapUi();
+    sendOutputPreference();
     elements.motionSecurityNote.textContent = globalThis.isSecureContext
-      ? (currentLayout === 'drive'
-          ? 'Drive always sends gyro to steering. Touching the steering area temporarily takes priority.'
-          : 'Gyro is optional and applies to the selected analogue stick. Touching that stick temporarily takes priority.')
+      ? (activeMotionMode() === 'wheel'
+          ? 'Wheel motion sends only left-stick steering, so it cannot rotate the in-game camera.'
+          : (activeMotionMode() === 'antigrav'
+              ? 'Anti-grav separates steering (left stick) from strafe and pitch (right stick); D-pad roll stays manual.'
+              : 'Gamepad motion applies to the selected analogue stick. Touching that stick temporarily takes priority.'))
       : 'Touch input is direct. Gyro requires the secure page opened by the Blackglass QR.';
     saveSettings();
     if (motionEnabled) recenterMotion(true);
@@ -858,6 +952,7 @@
   elements.smartThrottle.addEventListener('lostpointercapture', releaseControl);
 
   elements.layoutButton.addEventListener('click', () => setLayout(currentLayout === 'drive' ? 'gamepad' : 'drive', true));
+  elements.swapButton.addEventListener('click', toggleSwap);
   elements.motionButton.addEventListener('click', enableMotion);
   elements.recenterButton.addEventListener('click', () => recenterMotion());
   elements.tuneButton.addEventListener('click', () => { elements.tuningPanel.hidden = false; });
@@ -868,6 +963,24 @@
   elements.driveSideSelect.addEventListener('change', () => updateDriveConfig({ steeringSide: elements.driveSideSelect.value }));
   elements.driveBoostSelect.addEventListener('change', () => updateDriveConfig({ boostButton: Number(elements.driveBoostSelect.value) }));
   elements.driveHandbrakeSelect.addEventListener('change', () => updateDriveConfig({ handbrakeButton: Number(elements.driveHandbrakeSelect.value) }));
+  elements.outputModeSelect.addEventListener('change', () => {
+    outputMode = elements.outputModeSelect.value;
+    if (!currentGameKey) settings.outputMode = outputMode;
+    sendOutputPreference();
+    setLayout(currentLayout, false);
+    persistCurrentGamePreference();
+  });
+  elements.motionModeSelect.addEventListener('change', () => {
+    resetGyroAxes();
+    motionMode = elements.motionModeSelect.value;
+    if (!currentGameKey) settings.motionMode = motionMode;
+    persistCurrentGamePreference();
+    applySettingsToUi();
+  });
+  elements.gamepadSwapSelect.addEventListener('change', () => {
+    setGamepadSwapped(elements.gamepadSwapSelect.value === 'swapped');
+    if (!currentGameKey) settings.gamepadSwapped = gamepadSwapped;
+  });
 
   const settingListeners = [
     [elements.gyroTargetSelect, 'change', () => { resetGyroAxes(); settings.gyroTarget = elements.gyroTargetSelect.value; }],
@@ -890,6 +1003,18 @@
     applyMotion();
   }, { passive: true });
   window.addEventListener('online', connect);
+  function updateViewport() {
+    const viewport = globalThis.visualViewport;
+    const width = viewport?.width || innerWidth;
+    const height = viewport?.height || innerHeight;
+    const ratio = width / Math.max(1, height);
+    document.body.dataset.aspect = ratio < 1.55 ? 'square' : (ratio > 2.15 ? 'wide' : 'standard');
+    document.documentElement.style.setProperty('--visual-top-inset', `${Math.max(0, Math.round(viewport?.offsetTop || 0))}px`);
+  }
+  updateViewport();
+  window.addEventListener('resize', updateViewport, { passive: true });
+  globalThis.visualViewport?.addEventListener('resize', updateViewport, { passive: true });
+  globalThis.visualViewport?.addEventListener('scroll', updateViewport, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
     resetAllInput();

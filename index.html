@@ -8,28 +8,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Blackglass PocketPad</title>
-  <link rel="manifest" href="manifest.webmanifest?v=1.0.49">
-  <link rel="stylesheet" href="controller.css?v=1.0.49">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.50">
+  <link rel="stylesheet" href="controller.css?v=1.0.50">
 </head>
-<body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right">
+<body data-profile="gamepad" data-layout="gamepad" data-drive-steering="right" data-gamepad-swapped="false" data-output-style="playstation" data-aspect="standard">
   <main class="controller-shell">
-    <header class="status-bar">
-      <div class="brand"><span class="brand-mark"><i></i><i></i><i></i></span><b>POCKETPAD</b></div>
-      <div class="connection"><i id="connection-dot"></i><span id="connection-label">Connecting…</span><strong id="player-label">P—</strong></div>
-      <div class="metrics"><span id="latency-label" title="Network round trip">NET —</span><span id="input-latency-label" title="Latest input acknowledgement">INPUT —</span><span id="packet-label">0 Hz</span></div>
-      <button class="utility-button mode-button" id="layout-button" type="button" aria-pressed="false">Drive</button>
-      <button class="utility-button" id="motion-button" type="button" aria-pressed="false">Gyro off</button>
-      <button class="utility-button" id="recenter-button" type="button" disabled>Center</button>
-      <button class="utility-button" id="tune-button" type="button">Settings</button>
-      <button class="utility-button" id="fullscreen-button" type="button">Fullscreen</button>
-    </header>
+    <div class="top-safe-zone" aria-hidden="true"></div>
 
     <section class="shoulder-row" aria-label="Shoulder buttons and triggers">
-      <button class="shoulder" data-button="256" type="button"><b>L1</b></button>
-      <button class="trigger" data-trigger="left" type="button"><b>L2</b></button>
+      <button class="shoulder" data-button="256" type="button"><b data-ps="L1" data-xbox="LB">L1</b></button>
+      <button class="trigger" data-trigger="left" type="button"><b data-ps="L2" data-xbox="LT">L2</b></button>
       <div class="game-context"><span id="game-title">Blackglass</span><small id="profile-label">PS5-style gamepad</small></div>
-      <button class="trigger" data-trigger="right" type="button"><b>R2</b></button>
-      <button class="shoulder" data-button="512" type="button"><b>R1</b></button>
+      <button class="trigger" data-trigger="right" type="button"><b data-ps="R2" data-xbox="RT">R2</b></button>
+      <button class="shoulder" data-button="512" type="button"><b data-ps="R1" data-xbox="RB">R1</b></button>
     </section>
 
     <section class="control-deck">
@@ -49,9 +40,9 @@
 
       <section class="center-zone" aria-label="Controller system buttons">
         <div class="center-buttons">
-          <button data-button="32" type="button"><small>CREATE</small></button>
-          <button data-button="1024" class="home-button" type="button" aria-label="PS button"><span class="ps-mark">PS</span></button>
-          <button data-button="16" type="button"><small>OPTIONS</small></button>
+          <button data-button="32" type="button"><small data-ps="CREATE" data-xbox="VIEW">CREATE</small></button>
+          <button data-button="1024" class="home-button" type="button" aria-label="Home button"><span class="ps-mark" data-ps="PS" data-xbox="X">PS</span></button>
+          <button data-button="16" type="button"><small data-ps="OPTIONS" data-xbox="MENU">OPTIONS</small></button>
         </div>
         <div class="gyro-readout"><b id="steering-value">0%</b><small id="steering-mode">GYRO OFF</small></div>
         <p class="hint" id="controller-hint">Gamepad ready</p>
@@ -63,10 +54,10 @@
           <button class="stick-click" data-button="128" type="button" aria-label="R3">R3</button>
         </div>
         <div class="face-buttons" aria-label="PS5 face buttons">
-          <button data-button="32768" class="face-y" type="button" aria-label="Triangle"><b>△</b></button>
-          <button data-button="16384" class="face-x" type="button" aria-label="Square"><b>□</b></button>
-          <button data-button="8192" class="face-b" type="button" aria-label="Circle"><b>○</b></button>
-          <button data-button="4096" class="face-a" type="button" aria-label="Cross"><b>×</b></button>
+          <button data-button="32768" class="face-y" type="button" aria-label="Triangle or Y"><b data-ps="△" data-xbox="Y">△</b></button>
+          <button data-button="16384" class="face-x" type="button" aria-label="Square or X"><b data-ps="□" data-xbox="X">□</b></button>
+          <button data-button="8192" class="face-b" type="button" aria-label="Circle or B"><b data-ps="○" data-xbox="B">○</b></button>
+          <button data-button="4096" class="face-a" type="button" aria-label="Cross or A"><b data-ps="×" data-xbox="A">×</b></button>
         </div>
       </section>
     </section>
@@ -82,10 +73,10 @@
             <button data-button="2" class="dpad-down" aria-label="Down"></button>
           </div>
           <div class="face-buttons" aria-label="Driving action buttons">
-            <button data-button="32768" class="face-y" type="button" aria-label="Triangle"><b>△</b></button>
-            <button data-button="16384" class="face-x" type="button" aria-label="Square"><b>□</b></button>
-            <button data-button="8192" class="face-b" type="button" aria-label="Circle"><b>○</b></button>
-            <button data-button="4096" class="face-a" type="button" aria-label="Cross"><b>×</b></button>
+            <button data-button="32768" class="face-y" type="button" aria-label="Triangle or Y"><b data-ps="△" data-xbox="Y">△</b></button>
+            <button data-button="16384" class="face-x" type="button" aria-label="Square or X"><b data-ps="□" data-xbox="X">□</b></button>
+            <button data-button="8192" class="face-b" type="button" aria-label="Circle or B"><b data-ps="○" data-xbox="B">○</b></button>
+            <button data-button="4096" class="face-a" type="button" aria-label="Cross or A"><b data-ps="×" data-xbox="A">×</b></button>
           </div>
         </div>
         <div class="drive-pedals">
@@ -106,11 +97,25 @@
         </div>
       </section>
     </section>
+
+    <header class="status-bar utility-dock" aria-label="Controller utilities">
+      <div class="connection" title="Controller connection"><i id="connection-dot"></i><span id="connection-label">Connecting…</span><strong id="player-label">P—</strong></div>
+      <button class="utility-button mode-button" id="layout-button" type="button" aria-pressed="false">Drive</button>
+      <button class="utility-button" id="swap-button" type="button" aria-pressed="false">Swap</button>
+      <button class="utility-button" id="motion-button" type="button" aria-pressed="false">Gyro off</button>
+      <button class="utility-button" id="recenter-button" type="button" disabled>Center</button>
+      <button class="utility-button" id="tune-button" type="button">Settings</button>
+      <button class="utility-button" id="fullscreen-button" type="button">Fullscreen</button>
+      <div class="metrics" aria-hidden="true"><span id="latency-label">NET —</span><span id="input-latency-label">INPUT —</span><span id="packet-label">0 Hz</span></div>
+    </header>
   </main>
 
   <section class="tuning-panel" id="tuning-panel" hidden aria-label="PocketPad gamepad settings">
     <header><div><small>POCKETPAD</small><h2>Controller settings</h2><p>Standard stays default. Drive choices are remembered for this game.</p></div><button id="close-tuning" type="button" aria-label="Close settings">×</button></header>
     <div class="tuning-grid">
+      <label><span>Windows controller output</span><select id="output-mode-select"><option value="auto">Automatic for game</option><option value="xbox">Xbox compatible</option><option value="playstation">PlayStation compatible</option></select></label>
+      <label><span>Phone motion model</span><select id="motion-mode-select"><option value="gamepad">Gamepad aim / movement</option><option value="wheel">Steering wheel</option><option value="antigrav">Anti-grav · steer + strafe + pitch</option></select></label>
+      <label><span>Gamepad hand blocks</span><select id="gamepad-swap-select"><option value="standard">Standard</option><option value="swapped">Swapped</option></select></label>
       <label><span>Drive steering side</span><select id="drive-side-select"><option value="right">Right side</option><option value="left">Left side</option></select></label>
       <label><span>Accelerator slide · Boost</span><select id="drive-boost-select"><option value="4096">Cross ×</option><option value="8192">Circle ○</option><option value="16384">Square □</option><option value="32768">Triangle △</option><option value="256">L1</option><option value="512">R1</option></select></label>
       <label><span>Accelerator slide · Handbrake</span><select id="drive-handbrake-select"><option value="16384">Square □</option><option value="4096">Cross ×</option><option value="8192">Circle ○</option><option value="32768">Triangle △</option><option value="256">L1</option><option value="512">R1</option></select></label>
@@ -122,7 +127,7 @@
       <label class="toggle-setting"><span>Invert gyro horizontal</span><input id="invert-gyro-x" type="checkbox"></label>
       <label class="toggle-setting"><span>Invert gyro vertical</span><input id="invert-gyro-y" type="checkbox"></label>
     </div>
-    <p class="drive-memory-note" id="drive-memory-note">Drive choices will be saved for the current game.</p>
+    <p class="drive-memory-note" id="drive-memory-note">Layout, output and motion choices will be saved for the current game.</p>
     <div class="input-diagnostic"><span id="input-monitor">Input · neutral</span><span id="ack-monitor">PC acknowledgement · waiting</span></div>
     <p class="security-note" id="motion-security-note"></p>
   </section>
@@ -138,7 +143,7 @@
 
   <div class="rotate-message"><b>Rotate your phone</b><span>PocketPad is designed for landscape play.</span></div>
   <div class="notice" id="notice" hidden></div>
-  <script src="calibration.js?v=1.0.49"></script>
-  <script src="controller.js?v=1.0.49"></script>
+  <script src="calibration.js?v=1.0.50"></script>
+  <script src="controller.js?v=1.0.50"></script>
 </body>
 </html>

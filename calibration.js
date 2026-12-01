@@ -14,6 +14,9 @@
     responseCurve: 1,
     smoothingMs: 4,
     gyroTarget: 'right',
+    motionMode: 'gamepad',
+    outputMode: 'auto',
+    gamepadSwapped: false,
     gyroSensitivity: 1,
     invertGyroX: false,
     invertGyroY: false,
@@ -89,6 +92,20 @@
     return degrees;
   }
 
+  // Returns the calibrated phone rotation around its local screen X, screen Y
+  // and screen-normal axes. This keeps steering, strafe and pitch independent.
+  function relativeRotationDegrees(center, current) {
+    const [w, x, y, z] = relativeQuaternion(center, current);
+    const vectorLength = Math.hypot(x, y, z);
+    if (vectorLength < 0.000001) return { x: 0, y: 0, z: 0 };
+    const angle = 2 * Math.atan2(vectorLength, Math.max(0.000001, w)) * RAD_TO_DEG;
+    return {
+      x: x / vectorLength * angle,
+      y: y / vectorLength * angle,
+      z: z / vectorLength * angle
+    };
+  }
+
   function shapeAxis(value, deadzone = DEFAULT_SETTINGS.deadzone, responseCurve = DEFAULT_SETTINGS.responseCurve) {
     const bounded = clamp(value, -1, 1);
     const absolute = Math.abs(bounded);
@@ -135,6 +152,9 @@
       responseCurve: clamp(source.responseCurve ?? DEFAULT_SETTINGS.responseCurve, 0.55, 2.4),
       smoothingMs: clamp(source.smoothingMs ?? DEFAULT_SETTINGS.smoothingMs, 0, 120),
       gyroTarget: source.gyroTarget === 'left' ? 'left' : 'right',
+      motionMode: ['gamepad', 'wheel', 'antigrav'].includes(source.motionMode) ? source.motionMode : DEFAULT_SETTINGS.motionMode,
+      outputMode: ['auto', 'xbox', 'playstation'].includes(source.outputMode) ? source.outputMode : DEFAULT_SETTINGS.outputMode,
+      gamepadSwapped: Boolean(source.gamepadSwapped),
       gyroSensitivity: clamp(source.gyroSensitivity ?? DEFAULT_SETTINGS.gyroSensitivity, 0.25, 2),
       invertGyroX: Boolean(source.invertGyroX),
       invertGyroY: Boolean(source.invertGyroY),
@@ -159,6 +179,7 @@
     normalizeSteering,
     orientationQuaternion,
     relativeQuaternion,
+    relativeRotationDegrees,
     relativeTwistDegrees,
     sanitizeSettings,
     shapeAxis,
